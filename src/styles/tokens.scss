@@ -1,0 +1,8 @@
+// 设计 token 说明：颜色与圆角集中在 app.scss 的 CSS 变量中。
+// 这里保留少量 SCSS 变量给组件复用。
+$radius-card: 20px;
+$radius-pill: 999px;
+$color-accent: #b4552d;
+$color-green: #3f7f63;
+$color-blue: #2f6f9f;
+$color-danger: #b23b3b;
