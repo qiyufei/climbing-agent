@@ -3,6 +3,8 @@ import type { UserConfigExport } from "@tarojs/cli"
 export default {
   mini: {},
   h5: {
+    // GitHub Pages 项目站点部署在 /climbing-agent/ 子路径下（仓库名需一致）。
+    publicPath: '/climbing-agent/',
     /**
      * WebpackChain 插件配置
      * @docs https://github.com/neutrinojs/webpack-chain
