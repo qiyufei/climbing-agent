@@ -1,5 +1,6 @@
 import type { Block, Day, DiffChange, Plan, PlanDiff, Week } from '../domain/schema'
 import { PlanDiffSchema } from '../domain/schema'
+import { INTENSITY_LABELS } from '../constants'
 import { weekdayLabel } from '../utils/date'
 
 function round(value: number): number {
@@ -20,12 +21,58 @@ function blockMap(day: Day): Map<string, Block[]> {
   return map
 }
 
-function describeBlock(block: Block): string {
-  const dose = block.dose
-  if (dose.sets && dose.reps) return `${block.exerciseName} ${dose.sets}×${dose.reps}`
-  if (dose.sets && dose.holdSec) return `${block.exerciseName} ${dose.sets}×${dose.holdSec}s`
-  if (dose.durationMin) return `${block.exerciseName} ${dose.durationMin}min`
-  return `${block.exerciseName} ${block.minutes}min`
+interface FieldChange {
+  label: string
+  before: string
+  after: string
+}
+
+/** 只比较真正展示给用户的字段，避免出现「3×30s → 3×30s」这种空变化 */
+function blockFieldChanges(before: Block, after: Block): FieldChange[] {
+  const fields: FieldChange[] = []
+  const add = (label: string, from: string | number, to: string | number, unit = '') => {
+    if (String(from) === String(to)) return
+    // 同一字段只保留一次，避免 durationMin 与 minutes 重复展示
+    if (fields.some((item) => item.label === label)) return
+    fields.push({ label, before: `${from}${unit}`, after: `${to}${unit}` })
+  }
+
+  add('组数', before.dose.sets ?? '-', after.dose.sets ?? '-', ' 组')
+  add('次数', before.dose.reps ?? '-', after.dose.reps ?? '-', ' 次')
+  add('保持', before.dose.holdSec ?? '-', after.dose.holdSec ?? '-', ' 秒')
+  add('休息', before.dose.restSec ?? '-', after.dose.restSec ?? '-', ' 秒')
+  add('时长', before.dose.durationMin ?? '-', after.dose.durationMin ?? '-', ' 分钟')
+  add('时长', before.minutes, after.minutes, ' 分钟')
+  if (before.dose.text !== after.dose.text) {
+    fields.push({
+      label: '剂量说明',
+      before: before.dose.text ?? '-',
+      after: after.dose.text ?? '-',
+    })
+  }
+  if (before.intensity !== after.intensity) {
+    fields.push({
+      label: '强度',
+      before: INTENSITY_LABELS[before.intensity] ?? before.intensity,
+      after: INTENSITY_LABELS[after.intensity] ?? after.intensity,
+    })
+  }
+  if (before.exerciseName !== after.exerciseName) {
+    fields.push({
+      label: '动作名',
+      before: before.exerciseName,
+      after: after.exerciseName,
+    })
+  }
+  return fields
+}
+
+function describeFields(fields: FieldChange[]): string {
+  return fields.map((item) => `${item.label} ${item.before} → ${item.after}`).join('，')
+}
+
+function describeBefore(fields: FieldChange[]): string {
+  return fields.map((item) => `${item.label} ${item.before}`).join('，')
 }
 
 function diffBlockLists(
@@ -65,11 +112,8 @@ function diffBlockLists(
           text: `第 ${week.index} 周 ${weekdayLabel(day.dayOfWeek)} 新增 ${after.exerciseName}`,
         })
       } else if (before && after) {
-        const sameDose =
-          JSON.stringify(before.dose) === JSON.stringify(after.dose) &&
-          before.minutes === after.minutes &&
-          before.intensity === after.intensity
-        if (!sameDose) {
+        const fields = blockFieldChanges(before, after)
+        if (fields.length > 0) {
           changes.push({
             scope: 'block',
             type: 'modify',
@@ -77,11 +121,11 @@ function diffBlockLists(
             dayOfWeek: day.dayOfWeek,
             exerciseId: id,
             field: 'dose',
-            before: describeBlock(before),
-            after: describeBlock(after),
-            text: `第 ${week.index} 周 ${weekdayLabel(day.dayOfWeek)} ${after.exerciseName}：${describeBlock(
-              before,
-            )} → ${describeBlock(after)}`,
+            before: describeBefore(fields),
+            after: describeFields(fields),
+            text: `第 ${week.index} 周 ${weekdayLabel(day.dayOfWeek)} ${
+              after.exerciseName
+            }：${describeFields(fields)}`,
           })
         }
       }
@@ -126,7 +170,7 @@ export function diffPlans(from: Plan, to: Plan): PlanDiff {
         week: weekIndex,
         before: String(round(oldWeek.targetVolume)),
         after: String(round(newWeek.targetVolume)),
-        text: `第 ${weekIndex} 周容量 ${round(oldWeek.targetVolume)} → ${round(newWeek.targetVolume)}`,
+        text: `第 ${weekIndex} 周训练容量 ${round(oldWeek.targetVolume)} → ${round(newWeek.targetVolume)}`,
       })
     }
 

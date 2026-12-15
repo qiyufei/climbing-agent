@@ -19,9 +19,9 @@ function freshSetup() {
   const repos = createRepositories(new MemoryKeyValueStore())
   const profile = demoProfile()
   repos.profile.save(profile)
-  const plan = generatePlan(profile, { now: DEMO_NOW })
-  repos.plans.saveVersion(plan, { createdAt: DEMO_NOW, note: 'v1' })
   const checkins = demoCheckins()
+  const plan = generatePlan(profile, { now: `${checkins[0].weekStart}T08:00:00.000Z` })
+  repos.plans.saveVersion(plan, { createdAt: plan.generatedAt, note: 'v1' })
   repos.checkins.upsert(checkins[0])
   repos.checkins.upsert(checkins[1])
   const ctx: ToolContext = {
@@ -60,7 +60,16 @@ describe('Agent 工具', () => {
 
     const exercises = await executeTool('search_exercises', { keyword: '悬挂' }, ctx)
     expect(exercises.ok).toBe(true)
-    expect((exercises.data as any[]).length).toBeGreaterThan(0)
+    expect((exercises.data as any).items.length).toBeGreaterThan(0)
+
+    const hook = await executeTool('search_exercises', { keyword: '挂脚' }, ctx)
+    expect(hook.ok).toBe(true)
+    expect((hook.data as any).items.length).toBeGreaterThan(0)
+
+    const unknown = await executeTool('search_exercises', { keyword: '不存在的攀岩词' }, ctx)
+    expect(unknown.ok).toBe(true)
+    expect((unknown.data as any).matched).toBe(0)
+    expect((unknown.data as any).fallbackHint).toContain('不要回答')
 
     const exercise = await executeTool('get_exercise', { id: 'strength.finger.max_hang' }, ctx)
     expect(exercise.ok).toBe(true)
@@ -136,6 +145,9 @@ describe('Prompt 与 ReAct 循环', () => {
     expect(prompt).toContain('propose_plan_change')
     expect(prompt).toContain('不做医疗诊断')
     expect(prompt).toContain('第 2 周')
+    expect(prompt).toContain('动作库是精选集')
+    expect(prompt).toContain('不要回答「动作库没有」')
+    expect(prompt).toContain('挂脚是什么')
   })
 
   it('循环执行工具后返回最终中文回答', async () => {

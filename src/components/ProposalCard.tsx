@@ -30,7 +30,7 @@ export function ProposalCard({
       </View>
 
       <View style={{ marginTop: '14px' }}>
-        <Text className='label'>diff 摘要</Text>
+        <Text className='label'>变更摘要</Text>
         {proposal.diff.summary.slice(0, 8).map((line) => (
           <Text key={line} className='small' style={{ display: 'block', marginBottom: '4px' }}>
             · {line}

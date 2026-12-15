@@ -80,7 +80,8 @@ export function queryExercises(query: ExerciseQuery = {}): Exercise[] {
     if (exercise.level > maxLevel) return false
     if (painArea !== 'none' && exercise.avoidIf.includes(painArea)) return false
     if (normalizedKeyword) {
-      const haystack = `${exercise.id} ${exercise.name} ${exercise.family} ${exercise.cues.join(' ')}`.toLowerCase()
+      const haystack =
+        `${exercise.id} ${exercise.name} ${exercise.aliases.join(' ')} ${exercise.family} ${exercise.cues.join(' ')}`.toLowerCase()
       if (!haystack.includes(normalizedKeyword)) return false
     }
     return true

@@ -21,7 +21,8 @@ import { queryExercises } from '../core/library/query'
 import { generatePlan } from '../core/plan/generator'
 import { diffPlans } from '../core/plan/diff'
 import { validatePlan } from '../core/plan/validator'
-import { evaluateWeek } from '../core/decision/kernel'
+import { evaluateAndRecordWeek } from '../services/decisionService'
+import { currentPlanWeek } from '../core/plan/schedule'
 import { applyDecision } from '../core/decision/apply'
 import { aggregateCheckins, computeLoadResponse } from '../core/decision/evidence'
 import { newId } from '../core/utils/ids'
@@ -173,11 +174,10 @@ function requireCurrentPlan(ctx: ToolContext): PlanVersion {
 }
 
 function inferCurrentWeek(ctx: ToolContext): number {
-  const plan = ctx.repos.plans.getCurrent()?.plan
   if (ctx.currentWeek) return ctx.currentWeek
-  const checkins = ctx.repos.checkins.list()
-  const week = checkins.length > 0 ? checkins.length + 1 : 1
-  return Math.min(plan?.weeks.length ?? week, Math.max(1, week))
+  const plan = ctx.repos.plans.getCurrent()?.plan
+  if (!plan) return 1
+  return currentPlanWeek(plan, ctx.now ?? new Date())
 }
 
 function weekSummary(week: Week) {
@@ -382,8 +382,14 @@ const executors: Record<string, Executor> = {
     }).slice(0, 10)
     return {
       ok: true,
-      display: `找到 ${items.length} 个动作`,
-      data: items.map((exercise) => ({
+      display: items.length > 0 ? `找到 ${items.length} 个动作` : '动作库未收录该关键词',
+      data: {
+        matched: items.length,
+        fallbackHint:
+          items.length === 0
+            ? '动作库是精选集，未收录不代表这个攀岩术语或动作不存在。不要回答“动作库没有/查不到”；请用攀岩通用知识解释概念、要领、常见变式、退阶和安全注意，并注明这是一般教学建议。'
+            : undefined,
+        items: items.map((exercise) => ({
         id: exercise.id,
         name: exercise.name,
         category: exercise.category,
@@ -394,65 +400,56 @@ const executors: Record<string, Executor> = {
         dose: exercise.dose,
         cues: exercise.cues,
         regression: exercise.regression,
-        avoidIf: exercise.avoidIf,
-        searchKeyword: exercise.searchKeyword,
-      })),
+          avoidIf: exercise.avoidIf,
+          searchKeyword: exercise.searchKeyword,
+        })),
+      },
     }
   },
 
   get_exercise(args) {
     const exercise = getExerciseById(args.id)
-    if (!exercise) return { ok: false, error: `动作 ${args.id} 不在动作库中。` }
+    if (!exercise) {
+      return {
+        ok: true,
+        display: '动作库未收录该动作，请用通用知识回答',
+        data: {
+          matched: 0,
+          fallbackHint:
+            '动作库是精选集，未收录不代表这个攀岩术语或动作不存在。不要回答“动作库没有/查不到”；请用攀岩通用知识解释概念、要领、常见变式、退阶和安全注意，并注明这是一般教学建议。',
+        },
+      }
+    }
     return { ok: true, display: exercise.name, data: exercise }
   },
 
   evaluate_week(args, ctx) {
-    const profile = requireProfile(ctx)
-    const version = requireCurrentPlan(ctx)
+    requireProfile(ctx)
+    requireCurrentPlan(ctx)
     const allCheckins = ctx.repos.checkins.list()
     const weekStart = args.weekStart ?? allCheckins[allCheckins.length - 1]?.weekStart
     if (!weekStart) return { ok: false, error: '还没有打卡记录，无法评估。' }
-    const index = allCheckins.findIndex((item) => item.weekStart === weekStart)
-    if (index < 0) return { ok: false, error: `找不到 ${weekStart} 的打卡记录。` }
-
-    const cached = ctx.repos.decisions.getByWeek(weekStart)
-    if (cached) {
-      return {
-        ok: true,
-        display: `第 ${index + 1} 周已评估：${cached.decision.action}`,
-        data: { decision: decisionSummary(cached.decision), cached: true },
-      }
+    if (!allCheckins.some((item) => item.weekStart === weekStart)) {
+      return { ok: false, error: `找不到 ${weekStart} 的打卡记录。` }
     }
 
-    const currentWeek = index + 1
-    const previousRecords = ctx.repos.decisions.list()
-    const previousDecisions = previousRecords.map((record) => record.decision)
-    const decision = evaluateWeek({
-      profile,
-      plan: version.plan,
-      currentWeek,
-      checkins: allCheckins.slice(0, index + 1),
-      previousDecisions,
-      previousDecision: previousDecisions[previousDecisions.length - 1],
-      now: ctx.now ?? new Date().toISOString(),
-    })
-
-    ctx.repos.decisions.upsert({
-      weekStart,
-      decision,
-      planVersionBefore: version.version,
-      outcome:
-        decision.action === 'hold' || decision.action === 'escalate'
-          ? 'auto_hold'
-          : 'proposed',
-      model: ctx.settingsModel,
-      createdAt: decision.created_at,
-    })
-
-    return {
-      ok: true,
-      display: `第 ${currentWeek} 周评估：${decision.action}`,
-      data: { decision: decisionSummary(decision), cached: false },
+    try {
+      const result = evaluateAndRecordWeek(ctx.repos, weekStart, {
+        now: ctx.now,
+        model: ctx.settingsModel,
+      })
+      return {
+        ok: true,
+        display: `第 ${result.decision.week} 周${result.cached ? '已评估' : '评估'}：${
+          result.decision.action
+        }`,
+        data: { decision: decisionSummary(result.decision), cached: result.cached },
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : '评估失败。',
+      }
     }
   },
 

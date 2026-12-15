@@ -3,7 +3,7 @@ import { View, Text } from '@tarojs/components'
 import type { Block, Day, Week } from '../core/domain/schema'
 import { ROLE_LABELS } from '../core/constants'
 import { weekdayLabel } from '../core/utils/date'
-import { formatDose, formatMinutes } from '../utils/format'
+import { formatDoseWithMinutes, formatMinutes } from '../utils/format'
 
 interface WeekViewProps {
   week: Week
@@ -11,22 +11,32 @@ interface WeekViewProps {
 }
 
 export function WeekView({ week, onBlockTap }: WeekViewProps) {
-  const [openDay, setOpenDay] = useState<number | null>(week.days[0]?.dayOfWeek ?? null)
+  const [openDays, setOpenDays] = useState<number[]>(
+    week.days[0] ? [week.days[0].dayOfWeek] : [],
+  )
 
   useEffect(() => {
-    setOpenDay(week.days[0]?.dayOfWeek ?? null)
+    setOpenDays(week.days[0] ? [week.days[0].dayOfWeek] : [])
   }, [week.index])
+
+  const toggleDay = (dayOfWeek: number) => {
+    setOpenDays((previous) =>
+      previous.includes(dayOfWeek)
+        ? previous.filter((item) => item !== dayOfWeek)
+        : [...previous, dayOfWeek].sort((a, b) => a - b),
+    )
+  }
 
   return (
     <View>
       {week.days.map((day) => {
-        const open = openDay === day.dayOfWeek
+        const open = openDays.includes(day.dayOfWeek)
         const mainCount = day.blocks.filter((block) => block.role === 'main').length
         return (
           <View key={day.dayOfWeek} className='day-card'>
             <View
               className='day-head'
-              onClick={() => setOpenDay(open ? null : day.dayOfWeek)}
+              onClick={() => toggleDay(day.dayOfWeek)}
             >
               <View className='day-title-line'>
                 <Text className='day-weekday'>{weekdayLabel(day.dayOfWeek)}</Text>
@@ -54,7 +64,7 @@ export function WeekView({ week, onBlockTap }: WeekViewProps) {
                       </Text>
                       <Text className='block-name'>{block.exerciseName}</Text>
                       <Text className='block-dose'>
-                        {formatDose(block.dose, block.minutes)} · {block.minutes} 分钟
+                        {formatDoseWithMinutes(block.dose, block.minutes)}
                       </Text>
                     </View>
                     <Text className='block-minutes'>{block.minutes}′</Text>

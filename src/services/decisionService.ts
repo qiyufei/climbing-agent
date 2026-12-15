@@ -12,8 +12,10 @@ import { applyDecision } from '../core/decision/apply'
 import { diffPlans } from '../core/plan/diff'
 import { generatePlan } from '../core/plan/generator'
 import { computeWeekVolume } from '../core/plan/volume'
+import { planStartDate, planWeekForDate } from '../core/plan/schedule'
 import { validatePlan } from '../core/plan/validator'
 import { newId } from '../core/utils/ids'
+import { isDecisionFresh } from '../core/versioning/freshness'
 
 export interface EvaluateAndRecordResult {
   decision: Decision
@@ -31,20 +33,28 @@ export function evaluateAndRecordWeek(
   const current = repos.plans.getCurrent()
   if (!current) throw new Error('还没有训练计划。')
 
-  const existing = repos.decisions.getByWeek(weekStart)
-  if (existing) return { decision: existing.decision, record: existing, cached: true }
-
   const checkins = repos.checkins.list()
-  const index = checkins.findIndex((item) => item.weekStart === weekStart)
-  if (index < 0) throw new Error('找不到这一周的打卡记录。')
+  const checkin = checkins.find((item) => item.weekStart === weekStart)
+  if (!checkin) throw new Error('找不到这一周的打卡记录。')
 
-  const previousRecords = repos.decisions.list()
+  const existing = repos.decisions.getByWeek(weekStart)
+  if (existing && isDecisionFresh(existing, checkin)) {
+    return { decision: existing.decision, record: existing, cached: true }
+  }
+
+  const planWeek = planWeekForDate(current.plan, weekStart)
+  if (!planWeek) throw new Error('这一周不在当前计划范围内。')
+
+  const previousRecords = repos.decisions
+    .list()
+    .filter((item) => item.weekStart < weekStart)
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
   const previousDecisions = previousRecords.map((record) => record.decision)
   const decision = evaluateWeek({
     profile,
     plan: current.plan,
-    currentWeek: index + 1,
-    checkins: checkins.slice(0, index + 1),
+    currentWeek: planWeek,
+    checkins: checkins.filter((item) => item.weekStart <= weekStart),
     previousDecisions,
     previousDecision: previousDecisions[previousDecisions.length - 1],
     now: options.now ?? new Date().toISOString(),
@@ -57,6 +67,7 @@ export function evaluateAndRecordWeek(
     outcome:
       decision.action === 'hold' || decision.action === 'escalate' ? 'auto_hold' : 'proposed',
     model: options.model,
+    checkinUpdatedAt: checkin.submittedAt,
     createdAt: decision.created_at,
   })
 
@@ -179,6 +190,7 @@ export function regenerateProposal(
     version: current.version + 1,
     seedSalt: `${now}|${reason}`,
     now,
+    startDate: planStartDate(current.plan),
   })
   const diff = diffPlans(current.plan, newPlan)
   return repos.proposals.save({

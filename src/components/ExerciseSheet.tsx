@@ -5,14 +5,14 @@ import type { Block } from '../core/domain/schema'
 import { getExerciseById } from '../core/library/exercises'
 import {
   CATEGORY_LABELS,
-  CAPABILITY_LABELS,
   EQUIPMENT_LABELS,
   INTENSITY_LABELS,
+  PAIN_AREA_LABELS,
   QUALITY_LABELS,
   ROLE_LABELS,
 } from '../core/constants'
 import { useAppStore } from '../store/app'
-import { formatDose } from '../utils/format'
+import { formatDoseWithMinutes } from '../utils/format'
 
 interface ExerciseSheetProps {
   exerciseId: string
@@ -36,6 +36,8 @@ export function ExerciseSheet({
   )
   const [minutes, setMinutes] = useState(String(block.minutes))
   const [saving, setSaving] = useState(false)
+  const hasSets = block.dose.sets != null || block.dose.reps != null || block.dose.holdSec != null
+  const hasHold = block.dose.holdSec != null
 
   const keyword =
     exercise?.searchKeyword ?? `${exercise?.name ?? block.exerciseName} 攀岩 教学`
@@ -83,19 +85,21 @@ export function ExerciseSheet({
   }
 
   return (
-    <View className='overlay'>
+    <View className='overlay' onClick={onClose}>
       <ScrollView
         scrollY
         className='sheet'
-        style={{ maxHeight: '86vh' }}
+        style={{ maxHeight: '88vh' }}
+        onClick={(event: any) => event.stopPropagation()}
       >
-        <View className='between' style={{ marginBottom: '12px' }}>
+        <View className='sheet-handle' />
+        <View className='between sheet-head'>
           <View className='col flex1'>
             <Text className='h1' style={{ fontSize: '38px' }}>
               {exercise?.name ?? block.exerciseName}
             </Text>
             <Text className='muted small'>
-              {exercise ? `${CATEGORY_LABELS[exercise.category]} · ${CAPABILITY_LABELS[exercise.capability]}` : '动作库中未找到'}
+              {exercise ? CATEGORY_LABELS[exercise.category] : '动作库中未找到'}
             </Text>
           </View>
           <View className='row'>
@@ -111,12 +115,14 @@ export function ExerciseSheet({
         <View className='card'>
           <View className='between'>
             <Text className='badge tag-accent'>{ROLE_LABELS[block.role]}</Text>
-            <Text className='badge'>{QUALITY_LABELS[block.quality]}</Text>
+            {QUALITY_LABELS[block.quality] !== ROLE_LABELS[block.role] ? (
+              <Text className='badge'>{QUALITY_LABELS[block.quality]}</Text>
+            ) : null}
           </View>
           <View style={{ marginTop: '12px' }}>
             <Text className='label'>当前安排</Text>
             <Text>
-              {formatDose(block.dose, block.minutes)} · {block.minutes} 分钟 ·{' '}
+              {formatDoseWithMinutes(block.dose, block.minutes)} ·{' '}
               {INTENSITY_LABELS[block.intensity]}
             </Text>
           </View>
@@ -150,7 +156,7 @@ export function ExerciseSheet({
                   <View className='row wrap'>
                     {exercise.avoidIf.map((item) => (
                       <Text key={item} className='tag'>
-                        {item}
+                        {PAIN_AREA_LABELS[item]}
                       </Text>
                     ))}
                   </View>
@@ -166,26 +172,30 @@ export function ExerciseSheet({
             调整会先生成提案，确认后才生成新版本。
           </Text>
           <View className='row' style={{ marginTop: '16px' }}>
-            <View className='field flex1' style={{ marginRight: '12px' }}>
-              <Text className='label'>组数</Text>
-              <Input
-                className='input'
-                type='number'
-                value={sets}
-                onInput={(event: any) => setSets(event.detail.value)}
-                placeholder='例如 3'
-              />
-            </View>
-            <View className='field flex1' style={{ marginRight: '12px' }}>
-              <Text className='label'>保持秒数</Text>
-              <Input
-                className='input'
-                type='number'
-                value={holdSec}
-                onInput={(event: any) => setHoldSec(event.detail.value)}
-                placeholder='例如 10'
-              />
-            </View>
+            {hasSets ? (
+              <View className='field flex1' style={{ marginRight: '12px' }}>
+                <Text className='label'>组数</Text>
+                <Input
+                  className='input'
+                  type='number'
+                  value={sets}
+                  onInput={(event: any) => setSets(event.detail.value)}
+                  placeholder='例如 3'
+                />
+              </View>
+            ) : null}
+            {hasHold ? (
+              <View className='field flex1' style={{ marginRight: '12px' }}>
+                <Text className='label'>保持秒数</Text>
+                <Input
+                  className='input'
+                  type='number'
+                  value={holdSec}
+                  onInput={(event: any) => setHoldSec(event.detail.value)}
+                  placeholder='例如 10'
+                />
+              </View>
+            ) : null}
             <View className='field flex1'>
               <Text className='label'>时长（分）</Text>
               <Input

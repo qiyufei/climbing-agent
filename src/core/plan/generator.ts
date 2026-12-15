@@ -13,7 +13,7 @@ import {
   type Week,
 } from '../domain/schema'
 import { LIBRARY_VERSION, RULE_VERSION } from '../constants'
-import { formatDate } from '../utils/date'
+import { formatDate, startOfWeek } from '../utils/date'
 import { fnv1a32, hashObject, mulberry32 } from '../utils/rng'
 import { EXERCISES, getExerciseById } from '../library/exercises'
 import {
@@ -38,6 +38,8 @@ export interface GeneratePlanOptions {
   seedSalt?: string
   painArea?: PainArea
   now?: string
+  /** 重新生成时沿用原计划的第 1 周周一，避免历史打卡失去锚点 */
+  startDate?: string
 }
 
 interface WeekBuildContext {
@@ -335,6 +337,7 @@ export function generatePlan(profileInput: Profile, options: GeneratePlanOptions
     seed,
     weeks,
     warnings,
+    startDate: options.startDate ?? startOfWeek(options.now ?? new Date()),
     generatedAt: options.now ?? new Date().toISOString(),
   })
 

@@ -51,7 +51,7 @@ export function weekLabel(weekStart: string): string {
 }
 
 export function weekRangeLabel(weekStart: string): string {
-  return `${dayjs(weekStart).format('M.D')} - ${dayjs(weekStart).endOf('isoWeek').format('M.D')}`
+  return `${dayjs(weekStart).format('M.D')}–${dayjs(weekStart).endOf('isoWeek').format('M.D')}`
 }
 
 export function weekStartForIndex(baseWeekStart: string, index: number): string {

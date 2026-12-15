@@ -13,12 +13,19 @@ import {
 import { formatDate, weekdayLabel } from '../core/utils/date'
 
 export function formatDose(dose: Dose, minutes?: number): string {
-  if (dose.sets != null && dose.holdSec != null) return `${dose.sets} 组 × ${dose.holdSec}s`
+  if (dose.sets != null && dose.holdSec != null) return `${dose.sets} 组 × ${dose.holdSec} 秒`
   if (dose.sets != null && dose.reps != null) return `${dose.sets} 组 × ${dose.reps} 次`
   if (dose.sets != null) return `${dose.sets} 组`
   if (dose.durationMin != null) return `${dose.durationMin} 分钟`
   if (minutes != null) return `${minutes} 分钟`
   return dose.text || '按计划'
+}
+
+/** 剂量 + 时长；时长已经在剂量里时只显示一次 */
+export function formatDoseWithMinutes(dose: Dose, minutes: number): string {
+  const doseText = formatDose(dose, minutes)
+  const minutesText = `${minutes} 分钟`
+  return doseText.includes(minutesText) ? doseText : `${doseText} · ${minutesText}`
 }
 
 export function formatMinutes(minutes: number): string {
@@ -77,7 +84,7 @@ export function formatChange(change: DecisionChange): string {
     case 'load':
       return `负荷 ${change.from ?? 1} → ${change.to ?? 1}`
     case 'ramp':
-      return `ramp 到 ${Math.round((change.to ?? 0.8) * 100)}%`
+      return `逐步恢复到 ${Math.round((change.to ?? 0.8) * 100)}%`
     case 'remove':
       return `移除 ${change.target}`
     case 'frequency':

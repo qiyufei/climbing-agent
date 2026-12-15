@@ -44,6 +44,11 @@ describe('动作库', () => {
 
     const hang = queryExercises({ keyword: '悬挂', limit: 100 })
     expect(hang.length).toBeGreaterThan(0)
+
+    const hook = queryExercises({ keyword: '挂脚', limit: 100 })
+    expect(hook.map((item) => item.name)).toEqual(
+      expect.arrayContaining(['脚跟勾', '脚尖勾']),
+    )
   })
 
   it('动作不编造视频 URL', () => {

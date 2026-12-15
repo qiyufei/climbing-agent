@@ -129,6 +129,8 @@ export type Media = z.infer<typeof MediaSchema>
 export const ExerciseSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** 常见叫法/别名，仅用于搜索匹配，不直接展示 */
+  aliases: z.array(z.string()).default([]),
   category: CategorySchema,
   family: z.string(),
   capability: CapabilitySchema,
@@ -295,6 +297,8 @@ export const PlanSchema = z.object({
   seed: z.number().int(),
   weeks: z.array(WeekSchema),
   warnings: z.array(PlanWarningSchema).default([]),
+  /** 第 1 周的周一；旧版本数据可能没有该字段，读取时回退到 generatedAt 所在周 */
+  startDate: z.string().optional(),
   generatedAt: z.string(),
 })
 export type Plan = z.infer<typeof PlanSchema>

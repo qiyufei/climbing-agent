@@ -1,6 +1,12 @@
 import { View, Text, Button } from '@tarojs/components'
 import type { DecisionRecord } from '../core/versioning/types'
-import { ACTION_COLORS, ACTION_LABELS, RULE_LABELS, SAFETY_FLAG_LABELS } from '../core/constants'
+import {
+  ACTION_COLORS,
+  ACTION_LABELS,
+  CHANGE_TYPE_LABELS,
+  RULE_LABELS,
+  SAFETY_FLAG_LABELS,
+} from '../core/constants'
 import { formatChange } from '../utils/format'
 import { ConfidenceRing } from './ConfidenceRing'
 import { EvidenceBars } from './EvidenceBars'
@@ -15,7 +21,7 @@ const OUTCOME_LABELS: Record<DecisionRecord['outcome'], string> = {
   proposed: '待确认',
   applied: '已应用',
   rejected: '保持原计划',
-  auto_hold: '自动维持',
+  auto_hold: '观察中',
 }
 
 export function DecisionCard({ record, onCreateProposal, compact = false }: DecisionCardProps) {
@@ -39,7 +45,7 @@ export function DecisionCard({ record, onCreateProposal, compact = false }: Deci
               {ACTION_LABELS[decision.action]}
             </Text>
             <Text className='badge' style={{ marginTop: '4px' }}>
-              {OUTCOME_LABELS[record.outcome]}
+              {isEscalate ? '安全提示' : OUTCOME_LABELS[record.outcome]}
             </Text>
           </View>
         </View>
@@ -64,7 +70,9 @@ export function DecisionCard({ record, onCreateProposal, compact = false }: Deci
           <Text className='label'>变更</Text>
           {decision.changes.map((change, index) => (
             <View key={`${change.type}-${index}`} className='row' style={{ marginBottom: '6px' }}>
-              <Text className='tag tag-adjust'>{change.type}</Text>
+              <Text className='tag tag-adjust'>
+                {CHANGE_TYPE_LABELS[change.type] ?? change.type}
+              </Text>
               <Text className='small muted'>{formatChange(change)}</Text>
             </View>
           ))}

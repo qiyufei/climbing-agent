@@ -153,6 +153,19 @@ export const ACTION_COLORS: Record<DecisionAction, string> = {
   escalate: '#ff5c5c',
 }
 
+export const CHANGE_TYPE_LABELS: Record<string, string> = {
+  volume: '容量',
+  load: '负荷',
+  frequency: '频次',
+  remove: '移除',
+  add: '新增',
+  intensity: '强度',
+  replace: '替换',
+  stimulus: '刺激',
+  ramp: '恢复',
+  modify: '调整',
+}
+
 export const RULE_LABELS: Record<string, string> = {
   safety_red_flag: '红旗症状',
   safety_pain_deload: '疼痛减量',
@@ -190,4 +203,8 @@ export const VERSION_ACTION_LABELS: Record<string, string> = {
   rollback: '回滚',
   regenerate: '重新生成',
   manual: '手动调整',
+  hold: '维持',
+  adjust: '调整',
+  deload: '减量',
+  escalate: '安全提示',
 }

@@ -1,6 +1,7 @@
 import { ExerciseSchema, type Exercise } from '../domain/schema'
 
 type DefaultedFields =
+  | 'aliases'
   | 'cues'
   | 'contraindications'
   | 'avoidIf'
@@ -226,6 +227,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.footwork.silent_feet',
     name: '静音落脚',
+    aliases: ['无声脚', '静音脚', '精准落脚'],
     category: 'technique',
     family: 'technique.footwork',
     capability: 'technique',
@@ -277,6 +279,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.footwork.heel_hook',
     name: '脚跟勾',
+    aliases: ['挂脚', '跟挂', '脚后跟勾', '脚跟钩'],
     category: 'technique',
     family: 'technique.footwork',
     capability: 'technique',
@@ -295,6 +298,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.footwork.toe_hook',
     name: '脚尖勾',
+    aliases: ['挂脚', '脚尖勾脚', '脚背勾', '脚尖钩'],
     category: 'technique',
     family: 'technique.footwork',
     capability: 'technique',
@@ -313,6 +317,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.footwork.flagging',
     name: '侧旗',
+    aliases: ['旗式', '侧身平衡', '侧向平衡'],
     category: 'technique',
     family: 'technique.footwork',
     capability: 'technique',
@@ -330,6 +335,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.footwork.drop_knee',
     name: '侧膝下沉',
+    aliases: ['折膝', '侧膝下沉', '膝盖内压'],
     category: 'technique',
     family: 'technique.footwork',
     capability: 'technique',
@@ -365,6 +371,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'technique.movement.dyno',
     name: '动态跳跃',
+    aliases: ['动态跳', '跳跃抓点', '爆发抓点'],
     category: 'technique',
     family: 'technique.movement',
     capability: 'technique',
@@ -455,6 +462,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'strength.finger.max_hang',
     name: '最大悬挂',
+    aliases: ['最大指力悬挂', '极限悬挂', '最大悬吊'],
     category: 'strength',
     family: 'strength.finger.max',
     capability: 'finger_strength',
@@ -475,6 +483,7 @@ export const EXERCISES: Exercise[] = [
   e({
     id: 'strength.finger.repeaters',
     name: '间歇悬挂',
+    aliases: ['重复悬挂', '间歇指力', '悬挂间歇'],
     category: 'strength',
     family: 'strength.finger.endurance',
     capability: 'finger_strength',

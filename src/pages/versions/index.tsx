@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Button } from '@tarojs/components'
 import { useAppStore } from '../../store/app'
-import { VERSION_ACTION_LABELS } from '../../core/constants'
+import { CHANGE_TYPE_LABELS, VERSION_ACTION_LABELS } from '../../core/constants'
 import { TopNav } from '../../components/TopNav'
 import { EmptyState } from '../../components/EmptyState'
 import { formatDateTime } from '../../utils/format'
@@ -95,7 +95,6 @@ export default function VersionsPage() {
                 </View>
                 <Text className='tiny muted' style={{ display: 'block', marginTop: '4px' }}>
                   {formatDateTime(meta.createdAt)}
-                  {meta.decisionId ? ` · ${meta.decisionId}` : ''}
                 </Text>
                 {meta.note ? (
                   <Text className='tiny muted' style={{ display: 'block' }}>
@@ -145,7 +144,9 @@ export default function VersionsPage() {
               <Text className='tiny' style={{ paddingRight: '10px' }}>
                 {change.text}
               </Text>
-              <Text className='tag'>{change.type}</Text>
+              <Text className='tag'>
+                {CHANGE_TYPE_LABELS[change.type] ?? change.type}
+              </Text>
             </View>
           ))}
           {diff.changes.length === 0 ? <Text className='muted small'>没有结构化变化。</Text> : null}

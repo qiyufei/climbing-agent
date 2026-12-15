@@ -18,6 +18,8 @@ export const DecisionRecordSchema = z.object({
   outcome: z.enum(['proposed', 'applied', 'rejected', 'auto_hold']).default('proposed'),
   model: z.string().optional(),
   userNote: z.string().optional(),
+  /** 本次决策所基于的打卡提交时间；打卡被修改后用于判断决策是否过期 */
+  checkinUpdatedAt: z.string().optional(),
   createdAt: z.string(),
 })
 export type DecisionRecord = z.infer<typeof DecisionRecordSchema>

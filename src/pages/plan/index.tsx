@@ -11,6 +11,8 @@ import {
   PAIN_AREA_LABELS,
 } from '../../core/constants'
 import { baselineVolume } from '../../core/plan/volume'
+import { currentPlanWeek, planWeekStart } from '../../core/plan/schedule'
+import { weekRangeLabel } from '../../core/utils/date'
 import { useAppStore } from '../../store/app'
 import { TopNav } from '../../components/TopNav'
 import { EmptyState } from '../../components/EmptyState'
@@ -40,8 +42,8 @@ export default function PlanPage() {
   const requestRegeneration = useAppStore((state) => state.requestRegeneration)
   const createProfileAndPlan = useAppStore((state) => state.createProfileAndPlan)
 
-  const [selectedWeek, setSelectedWeek] = useState(1)
-  const [sheet, setSheet] = useState<{ day: Day; block: Block } | null>(null)
+  const [expandedWeeks, setExpandedWeeks] = useState<number[]>([])
+  const [sheet, setSheet] = useState<{ weekIndex: number; day: Day; block: Block } | null>(null)
   const [busy, setBusy] = useState(false)
 
   useDidShow(() => {
@@ -49,24 +51,36 @@ export default function PlanPage() {
   })
 
   const plan = planVersion?.plan
-  const currentWeek = plan
-    ? Math.min(plan.weeks.length, Math.max(1, checkins.length + 1))
-    : 1
+  const currentWeek = plan ? currentPlanWeek(plan) : 1
 
   useEffect(() => {
     if (!plan) return
-    setSelectedWeek(currentWeek)
+    setExpandedWeeks([currentPlanWeek(plan)])
   }, [plan?.version, currentWeek])
 
+  const toggleWeek = (index: number) => {
+    setExpandedWeeks((previous) =>
+      previous.includes(index)
+        ? previous.filter((item) => item !== index)
+        : [...previous, index].sort((a, b) => a - b),
+    )
+  }
+
   const baseline = plan ? baselineVolume(plan) || 1 : 1
-  const latestDecision = decisions[decisions.length - 1]
-  const latestCheckin = checkins[checkins.length - 1]
+  const latestDecision = [...decisions].sort((a, b) => a.weekStart.localeCompare(b.weekStart)).slice(-1)[0]
+  const latestCheckin = [...checkins].sort((a, b) => a.weekStart.localeCompare(b.weekStart)).slice(-1)[0]
   const warnings = (plan?.warnings ?? []).filter((item) => item.severity !== 'info').slice(-3)
 
   const decisionForWeek = (index: number): DecisionRecord | undefined => {
     return [...decisions]
       .reverse()
       .find((record) => record.decision.target_week === index)
+  }
+
+  const checkinForWeek = (index: number) => {
+    if (!plan) return undefined
+    const weekStart = planWeekStart(plan, index)
+    return checkins.find((item) => item.weekStart === weekStart)
   }
 
   const goOnboarding = () => goSub('/pages/onboarding/index')
@@ -186,7 +200,7 @@ export default function PlanPage() {
           </View>
           <EmptyState
             title='本地没有计划'
-            desc='根据你的画像生成一份初版计划。之后每周打卡会驱动 hold / adjust / deload。'
+            desc='根据你的画像生成一份初版计划。之后每周打卡会驱动维持、调整或减量。'
             actionText={busy ? '生成中…' : '生成初版计划'}
             onAction={generateInitial}
           />
@@ -223,10 +237,10 @@ export default function PlanPage() {
           </View>
           <View className='hero-actions'>
             <Button className='btn btn-ghost btn-sm' onClick={confirmRegenerate}>
-              重排
+              重新生成
             </Button>
             <Button className='btn btn-ghost btn-sm' onClick={() => goSub('/pages/versions/index')}>
-              版本
+              历史版本
             </Button>
             <Button className='btn btn-primary btn-sm' onClick={() => goTab('checkin')}>
               本周打卡
@@ -266,6 +280,17 @@ export default function PlanPage() {
           </View>
         ) : null}
 
+        {latestDecision || pendingProposal ? (
+          <View className='mobile-only'>
+            <DecisionPanel
+              record={latestDecision}
+              proposal={pendingProposal}
+              onCheckin={() => goTab('checkin')}
+              onReviewProposal={reviewProposal}
+            />
+          </View>
+        ) : null}
+
         <View className='section-head'>
           <Text className='section-title'>周期总览</Text>
           <Text className='tiny muted'>共 {plan.weeks.length} 周 · 当前第 {currentWeek} 周</Text>
@@ -285,16 +310,19 @@ export default function PlanPage() {
               <WeekRow
                 week={item}
                 currentWeek={currentWeek}
-                active={selectedWeek === item.index}
+                active={expandedWeeks.includes(item.index)}
+                dateLabel={weekRangeLabel(planWeekStart(plan, item.index))}
                 decision={decisionForWeek(item.index)}
-                checkin={checkins[item.index - 1]}
-                onSelect={() => setSelectedWeek(item.index)}
+                checkin={checkinForWeek(item.index)}
+                onSelect={() => toggleWeek(item.index)}
               />
-              {selectedWeek === item.index ? (
+              {expandedWeeks.includes(item.index) ? (
                 <View className='week-detail'>
                   <WeekView
                     week={item}
-                    onBlockTap={(day, block) => setSheet({ day, block })}
+                    onBlockTap={(day, block) =>
+                      setSheet({ weekIndex: item.index, day, block })
+                    }
                   />
                 </View>
               ) : null}
@@ -304,12 +332,14 @@ export default function PlanPage() {
           </View>
 
           <View className='plan-side'>
-            <DecisionPanel
-              record={latestDecision}
-              proposal={pendingProposal}
-              onCheckin={() => goTab('checkin')}
-              onReviewProposal={reviewProposal}
-            />
+            <View className='desktop-only'>
+              <DecisionPanel
+                record={latestDecision}
+                proposal={pendingProposal}
+                onCheckin={() => goTab('checkin')}
+                onReviewProposal={reviewProposal}
+              />
+            </View>
 
             <View className='side-card'>
               <View className='side-head'>
@@ -382,7 +412,7 @@ export default function PlanPage() {
         <ExerciseSheet
           exerciseId={sheet.block.exerciseId}
           block={sheet.block}
-          week={selectedWeek}
+          week={sheet.weekIndex}
           dayOfWeek={sheet.day.dayOfWeek}
           onClose={() => setSheet(null)}
         />

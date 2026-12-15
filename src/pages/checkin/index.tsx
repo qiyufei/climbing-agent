@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { View, Text, Button, Input, Slider, Textarea, ScrollView } from '@tarojs/components'
+import { View, Text, Button, Input, Slider, Textarea } from '@tarojs/components'
 import type { PainArea, PainNature } from '../../core/domain/schema'
 import {
   ACTION_LABELS,
@@ -8,7 +8,13 @@ import {
   PAIN_AREA_LABELS,
   PAIN_NATURE_LABELS,
 } from '../../core/constants'
-import { addDays, startOfWeek, weekRangeLabel } from '../../core/utils/date'
+import { startOfWeek, weekRangeLabel } from '../../core/utils/date'
+import {
+  currentPlanWeek,
+  planWeekForDate,
+  planWeekStart,
+  startedPlanWeeks,
+} from '../../core/plan/schedule'
 import { useAppStore } from '../../store/app'
 import { PageHeader } from '../../components/PageHeader'
 import { TopNav } from '../../components/TopNav'
@@ -73,10 +79,19 @@ export default function CheckinPage() {
   const rejectProposal = useAppStore((state) => state.rejectProposal)
   const createProposal = useAppStore((state) => state.createProposal)
 
-  const currentWeekStart = startOfWeek()
-  const weekOptions = [0, 1, 2, 3].map((offset) => addDays(currentWeekStart, -7 * offset))
-  const [weekStart, setWeekStart] = useState(weekOptions[0])
-  const [plannedSessions, setPlannedSessions] = useState(planVersion?.plan.weeks[0]?.days.length ?? 3)
+  const plan = planVersion?.plan
+  const defaultWeekStart = plan
+    ? planWeekStart(plan, currentPlanWeek(plan))
+    : startOfWeek()
+  const weekOptions = plan
+    ? startedPlanWeeks(plan)
+        .map((item) => item.weekStart)
+        .reverse()
+    : [defaultWeekStart]
+  const [weekStart, setWeekStart] = useState(defaultWeekStart)
+  const [plannedSessions, setPlannedSessions] = useState(
+    plan?.weeks[0]?.days.length ?? 3,
+  )
   const [completedSessions, setCompletedSessions] = useState(0)
   const [avgRpe, setAvgRpe] = useState(7)
   const [painMax, setPainMax] = useState(0)
@@ -112,9 +127,14 @@ export default function CheckinPage() {
       setNote(existing.note ?? '')
       return
     }
-    const planned = planVersion?.plan.weeks[0]?.days.length ?? profile?.daysPerWeek ?? 3
+    const planWeek = plan ? planWeekForDate(plan, weekStart) : undefined
+    const planned =
+      (planWeek ? plan?.weeks.find((item) => item.index === planWeek)?.days.length : undefined) ??
+      plan?.weeks[0]?.days.length ??
+      profile?.daysPerWeek ??
+      3
     setPlannedSessions(planned)
-    setCompletedSessions(planned)
+    setCompletedSessions(0)
     setAvgRpe(7)
     setPainMax(0)
     setPainLocation('none')
@@ -126,9 +146,17 @@ export default function CheckinPage() {
     setNote('')
   }, [weekStart, existing?.id, planVersion?.version])
 
+  useEffect(() => {
+    if (!weekOptions.includes(weekStart)) setWeekStart(defaultWeekStart)
+  }, [defaultWeekStart, weekOptions.join('|')])
+
   const submit = () => {
     if (!profile || !planVersion) {
       Taro.showToast({ title: '请先完成建档和计划', icon: 'none' })
+      return
+    }
+    if (painMax > 0 && painLocation === 'none') {
+      Taro.showToast({ title: '请选择疼痛部位', icon: 'none' })
       return
     }
     setBusy(true)
@@ -138,8 +166,8 @@ export default function CheckinPage() {
       completedSessions,
       avgRpe,
       painMax,
-      painLocation,
-      painNature,
+      painLocation: painMax > 0 ? painLocation : 'none',
+      painNature: painMax > 0 ? painNature : [],
       sleepHours,
       lowSleepDays,
       maxGrade: maxGrade.trim() || undefined,
@@ -225,21 +253,18 @@ export default function CheckinPage() {
         subtitle={`${GOAL_LABELS[profile.goal]} · ${profile.nickname} · 目标 10 秒填完`}
       />
 
-      <ScrollView scrollX className='scroll-x' style={{ marginBottom: '16px' }}>
-        <View className='row' style={{ paddingBottom: '4px' }}>
-          {weekOptions.map((option) => (
-            <View
-              key={option}
-              className={`chip ${weekStart === option ? 'active' : ''}`}
-              onClick={() => setWeekStart(option)}
-              style={{ flexShrink: 0 }}
-            >
-              {weekRangeLabel(option)}
-              {decisions.some((item) => item.weekStart === option) ? ' · 已评' : ''}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+      <View className='row wrap week-tabs' style={{ marginBottom: '16px' }}>
+        {weekOptions.map((option) => (
+          <View
+            key={option}
+            className={`chip ${weekStart === option ? 'active' : ''}`}
+            onClick={() => setWeekStart(option)}
+          >
+            {weekRangeLabel(option)}
+            {decisions.some((item) => item.weekStart === option) ? ' · 已评' : ''}
+          </View>
+        ))}
+      </View>
 
       <View className='card'>
         <View className='between'>

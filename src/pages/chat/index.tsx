@@ -7,7 +7,8 @@ import { useAppStore } from '../../store/app'
 import { PageHeader } from '../../components/PageHeader'
 import { TopNav } from '../../components/TopNav'
 import { EmptyState } from '../../components/EmptyState'
-import { goTab } from '../../utils/navigation'
+import { RichText } from '../../components/RichText'
+import { goSub, goTab } from '../../utils/navigation'
 import { formatDateTime } from '../../utils/format'
 
 const QUICK_QUESTIONS = [
@@ -68,7 +69,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   return (
     <View id={`msg-${message.id}`} style={{ marginBottom: '16px' }}>
       <View className={`bubble ${isUser ? 'bubble-user' : 'bubble-assistant'}`}>
-        {message.content}
+        {isUser ? message.content : <RichText text={message.content} />}
       </View>
       {!isUser && message.toolTrace.length > 0 ? (
         <View className='row wrap' style={{ marginTop: '8px' }}>
@@ -175,7 +176,7 @@ export default function ChatPage() {
   return (
     <View>
       <TopNav active='chat' version={planVersion?.version} />
-      <View className='page'>
+      <View className='page chat-page'>
       <PageHeader
         title='智能教练'
         subtitle={`${GOAL_LABELS[profile.goal]} · ${LEVEL_LABELS[profile.level]} · ${
@@ -196,8 +197,15 @@ export default function ChatPage() {
             还没有配置模型密钥
           </Text>
           <Text className='tiny muted' style={{ display: 'block', marginTop: '4px' }}>
-            对话需要模型服务。打卡、周评估和版本管理可以离线使用；也可以到设置页填写自己的 Key。
+            对话需要模型服务。打卡、周评估和版本管理可以离线使用；也可以填写自己的密钥。
           </Text>
+          <Button
+            className='btn btn-primary btn-sm'
+            style={{ marginTop: '10px' }}
+            onClick={() => goSub('/pages/settings/index')}
+          >
+            填写模型密钥
+          </Button>
         </View>
       ) : null}
 
@@ -207,13 +215,13 @@ export default function ChatPage() {
         </View>
       ) : null}
 
-      <ScrollView scrollY scrollIntoView={scrollTo} style={{ height: '58vh' }}>
+      <ScrollView scrollY scrollIntoView={scrollTo} className='chat-scroll'>
         {chat.length === 0 ? (
           <View className='card' style={{ marginTop: '8px' }}>
             <Text className='h2'>我是岩伴</Text>
             <Text className='muted small' style={{ display: 'block', marginTop: '10px' }}>
               我可以解释本周计划、根据打卡判断该不该调整、查动作要领，也可以帮你记录长期偏好。
-              计划变更会先给你一份 diff，由你确认后才生效。
+              计划变更会先给你一份变更预览，由你确认后才生效。
             </Text>
             <View className='row wrap' style={{ marginTop: '16px' }}>
               {QUICK_QUESTIONS.map((question) => (
@@ -256,20 +264,22 @@ export default function ChatPage() {
         ) : null}
       </ScrollView>
 
-      <View className='row wrap' style={{ marginTop: '10px' }}>
-        {QUICK_QUESTIONS.slice(0, 3).map((question) => (
-          <View
-            key={question}
-            className='chip'
-            onClick={() => send(question)}
-            style={{ opacity: agentBusy ? 0.5 : 1 }}
-          >
-            {question}
-          </View>
-        ))}
-      </View>
+      {chat.length > 0 ? (
+        <View className='row wrap chat-quick'>
+          {QUICK_QUESTIONS.slice(0, 3).map((question) => (
+            <View
+              key={question}
+              className='chip'
+              onClick={() => send(question)}
+              style={{ opacity: agentBusy ? 0.5 : 1 }}
+            >
+              {question}
+            </View>
+          ))}
+        </View>
+      ) : null}
 
-      <View className='card' style={{ padding: '14px' }}>
+      <View className='card chat-composer' style={{ padding: '14px' }}>
         <View className='row'>
           <Input
             className='input flex1'

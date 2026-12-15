@@ -19,6 +19,7 @@ import {
   ROLE_LABELS,
 } from '../core/constants'
 import { formatDate, startOfWeek, weekdayLabel } from '../core/utils/date'
+import { currentPlanWeek } from '../core/plan/schedule'
 import type { LlmMessage } from './types'
 
 export interface PromptContext {
@@ -125,10 +126,7 @@ export function buildSystemPrompt(ctx: PromptContext): string {
   const today = formatDate(now)
   const weekStart = startOfWeek(now)
   const currentWeek =
-    ctx.currentWeek ??
-    (ctx.checkins.length > 0
-      ? Math.min(ctx.plan?.weeks.length ?? 99, ctx.checkins.length + 1)
-      : 1)
+    ctx.currentWeek ?? (ctx.plan ? currentPlanWeek(ctx.plan, ctx.now ?? new Date()) : 1)
   const recentCheckins = [...ctx.checkins]
     .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
     .slice(-3)
@@ -142,12 +140,12 @@ export function buildSystemPrompt(ctx: PromptContext): string {
 【硬规则】
 1. 默认动作是 hold：证据不足、数据缺失、状态稳定时不要改计划。
 2. 安全门优先：锐痛、麻木、夜间痛、疼痛≥7 时停止相关动作并建议就医；疼痛 4–6 时减量并移除加重动作。你不做医疗诊断，不开康复处方。
-3. 计划生成、修改、校验必须通过工具完成；不要凭记忆编造计划、动作、剂量或视频链接。
-4. 计划变更只能调用 propose_plan_change / propose_plan_regeneration 生成提案，并明确告诉用户「请在下方 diff 卡片中确认」。你无权直接提交或回滚计划。
+3. 计划生成、修改、校验必须通过工具完成；不要凭记忆编造计划、剂量或视频链接。攀岩术语和技术原理可以用通用知识解释。
+4. 计划变更只能调用 propose_plan_change / propose_plan_regeneration 生成提案，并明确告诉用户「请在下方变更预览卡片中确认」。你无权直接提交或回滚计划。
 5. 最多问 2 个澄清问题；能先给建议就先给建议。
-6. 只引用工具返回的数据；没查到就直说没查到。
+6. 动作库是精选集，不是攀岩知识全集。任何攀岩相关问题（术语、动作、技术、训练、伤病常识）都不要回答「动作库没有」「查不到」「不知道」。先调用 search_exercises / get_exercise；未收录时直接用你的攀岩通用知识解释概念、要领、常见变式、退阶和安全注意，并注明「以下是一般教学建议」。不要把「动作库未收录」作为回答的开头或结论。如果后续接入了联网搜索工具，先搜索再回答；当前没有搜索工具时，直接用通用知识回答，不要拒绝。
 7. 动作视频：只提供 searchKeyword 或搜索建议，不要编造具体视频 URL。
-8. 用简体中文回答；动作名、指标名都用中文，例如用「主观用力程度」而不是 RPE、用「训练负荷」而不是 sRPE。语气直接、具体、像一位靠谱的教练。回答尽量短，可用短横线列表，不要使用 Markdown 表格或复杂格式。
+8. 用简体中文回答；动作名、指标名都用中文，例如用「主观用力程度」而不是 RPE、用「训练负荷」而不是 sRPE。语气直接、具体、像一位靠谱的教练。回答尽量短，可以使用短横线列表和加粗，不要使用 Markdown 表格或复杂格式。
 
 【可用工具】
 - 计划：get_profile、get_current_plan、get_plan_week、list_plan_versions、get_plan_diff、validate_plan
@@ -176,7 +174,7 @@ ${decisionBlock(lastDecision)}
 - 用户反馈疼痛或状态差：先 query_checkins，必要时 evaluate_week；安全门优先，不要急着加量。
 - 用户问「为什么改/不改」：引用最近决策的证据、命中规则和 what_would_change_mind。
 - 用户想加练/改计划：先评估当前计划和恢复状态，再给 trade-off；需要变更时生成提案。
-- 用户问动作怎么做：search_exercises / get_exercise，给要领、退阶和视频搜索词。
+- 用户问动作或术语（例如「挂脚是什么」）：先 search_exercises / get_exercise；即使动作库没有完全同名条目，也要解释该术语的常见含义、要领、适用场景、常见错误、退阶和安全注意，不要只说动作库没有。
 - 用户给出长期偏好或身体反应：调用 save_memory 记录。
 `
 }

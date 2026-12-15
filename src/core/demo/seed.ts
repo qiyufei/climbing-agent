@@ -2,10 +2,16 @@ import type { Checkin, Decision, Plan, Profile } from '../domain/schema'
 import { generatePlan } from '../plan/generator'
 import { evaluateWeek } from '../decision/kernel'
 import { applyDecision } from '../decision/apply'
-import { addDays } from '../utils/date'
+import { addDays, startOfWeek } from '../utils/date'
 
+/** 固定时间仅用于测试和纯函数回放；实际载入演示时按今天动态生成 */
 export const DEMO_NOW = '2026-12-11T08:00:00.000Z'
 export const DEMO_FIRST_WEEK = '2026-11-02'
+
+/** 演示第 1 周 = 今天所在周往前 4 周 */
+export function demoFirstWeek(now: Date | string = new Date()): string {
+  return addDays(startOfWeek(now), -28)
+}
 
 export function demoProfile(overrides: Partial<Profile> = {}): Profile {
   return {
@@ -55,10 +61,10 @@ function makeCheckin(
   }
 }
 
-export function demoCheckins(): Checkin[] {
+export function demoCheckins(firstWeek: string = DEMO_FIRST_WEEK): Checkin[] {
   return [
     makeCheckin({
-      weekStart: DEMO_FIRST_WEEK,
+      weekStart: firstWeek,
       plannedSessions: 3,
       completedSessions: 3,
       avgRpe: 7,
@@ -66,7 +72,7 @@ export function demoCheckins(): Checkin[] {
       sleepHours: 7.5,
     }),
     makeCheckin({
-      weekStart: addDays(DEMO_FIRST_WEEK, 7),
+      weekStart: addDays(firstWeek, 7),
       plannedSessions: 2,
       completedSessions: 1,
       avgRpe: 8,
@@ -78,7 +84,7 @@ export function demoCheckins(): Checkin[] {
       dataQuality: 0.85,
     }),
     makeCheckin({
-      weekStart: addDays(DEMO_FIRST_WEEK, 14),
+      weekStart: addDays(firstWeek, 14),
       plannedSessions: 3,
       completedSessions: 3,
       avgRpe: 6,
@@ -86,7 +92,7 @@ export function demoCheckins(): Checkin[] {
       sleepHours: 7,
     }),
     makeCheckin({
-      weekStart: addDays(DEMO_FIRST_WEEK, 21),
+      weekStart: addDays(firstWeek, 21),
       plannedSessions: 3,
       completedSessions: 3,
       avgRpe: 6.5,
@@ -113,15 +119,16 @@ export interface DemoScenarioResult {
   decisions: Decision[]
 }
 
-function stepNow(week: number): string {
-  return new Date(Date.parse(DEMO_NOW) + week * 86_400_000).toISOString()
+function stepNow(week: number, firstWeek: string): string {
+  return new Date(Date.parse(`${firstWeek}T08:00:00.000Z`) + week * 7 * 86_400_000).toISOString()
 }
 
 /** 纯函数演示：W1 hold / W2 deload / W3 ramp 80% / W4 ramp 90% */
-export function runDemoScenario(): DemoScenarioResult {
+export function runDemoScenario(now: Date | string = new Date()): DemoScenarioResult {
+  const firstWeek = demoFirstWeek(now)
   const profile = demoProfile()
-  const checkins = demoCheckins()
-  let plan = generatePlan(profile, { now: DEMO_NOW })
+  const checkins = demoCheckins(firstWeek)
+  let plan = generatePlan(profile, { now: `${firstWeek}T08:00:00.000Z` })
   const versions: Plan[] = [plan]
   const decisions: Decision[] = []
   const steps: DemoStep[] = []
@@ -135,7 +142,7 @@ export function runDemoScenario(): DemoScenarioResult {
       checkins: checkins.slice(0, week),
       previousDecisions: [...decisions],
       previousDecision: decisions[decisions.length - 1],
-      now: stepNow(week),
+      now: stepNow(week, firstWeek),
     })
     decisions.push(decision)
 
@@ -144,7 +151,7 @@ export function runDemoScenario(): DemoScenarioResult {
       planAfter = applyDecision(planBefore, decision, profile, {
         previousDecision: decisions[decisions.length - 2],
         baselinePlan: versions[0],
-        now: stepNow(week),
+        now: stepNow(week, firstWeek),
       })
       plan = planAfter
       versions.push(planAfter)

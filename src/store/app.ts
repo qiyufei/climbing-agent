@@ -174,6 +174,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
       })
       let proposal = repos.proposals.getPending()
       let proposalError: string | undefined
+      if (!result.cached) {
+        // 打卡被修改后，基于旧决策的提案必须作废，避免用户看到过期 diff。
+        if (proposal?.decisionId && proposal.decisionId !== result.decision.decision_id) {
+          repos.proposals.clear()
+          proposal = undefined
+        }
+      }
       if (
         !proposal &&
         (result.decision.action === 'deload' || result.decision.action === 'adjust') &&

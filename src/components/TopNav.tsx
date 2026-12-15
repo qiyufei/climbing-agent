@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { goBack, goSub, goTab, type MainTab } from '../utils/navigation'
+import { useAppStore } from '../store/app'
 
 interface TopNavProps {
   active?: MainTab
@@ -29,6 +30,8 @@ export function TopNav({
   const [statusBarHeight, setStatusBarHeight] = useState(0)
   const [capsuleInset, setCapsuleInset] = useState(0)
   const tabsVisible = showTabs ?? Boolean(active)
+  const llm = useAppStore((state) => state.settings.llm)
+  const llmReady = Boolean(llm.apiKey?.trim() || llm.proxyUrl?.trim())
 
   useEffect(() => {
     try {
@@ -87,9 +90,12 @@ export function TopNav({
 
         <View className='topnav-right'>
           {version != null ? <Text className='nav-version'>v{version}</Text> : null}
-          <View className='ai-status'>
+          <View
+            className={`ai-status ${llmReady ? '' : 'off'}`}
+            onClick={() => goSub('/pages/settings/index')}
+          >
             <View className='ai-dot' />
-            <Text>智能</Text>
+            <Text>{llmReady ? '模型已连接' : '模型未配置'}</Text>
           </View>
           {showSettings ? (
             <View className='icon-btn' onClick={() => goSub('/pages/settings/index')}>

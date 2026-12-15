@@ -87,7 +87,7 @@ export default function SettingsPage() {
   const confirmDemo = () => {
     Taro.showModal({
       title: '载入 4 周演示数据？',
-      content: '会清空当前的计划、打卡和决策，写入 W1–W4 演示剧本：hold → deload → ramp 80% → ramp 90%。',
+      content: '会清空当前的计划、打卡和决策，写入 W1–W4 演示剧本：维持 → 减量 → 逐步恢复到 80% → 90%。',
       confirmText: '载入',
       confirmColor: '#ff5a2a',
       success: (res) => {
@@ -201,7 +201,7 @@ export default function SettingsPage() {
         <View className='card-flat' style={{ background: 'rgba(255,209,102,.06)', borderColor: 'rgba(255,209,102,.22)' }}>
           <Text className='tiny' style={{ color: '#ffd166' }}>
             纯前端演示中，密钥会保存在本机，构建时注入的密钥也会进入产物。请使用低额度密钥，
-            不要把真实 Key 提交到代码仓库；上线前轮换。
+            不要把真实密钥提交到代码仓库；上线前轮换。
           </Text>
         </View>
 
@@ -245,7 +245,7 @@ export default function SettingsPage() {
       <View className='card'>
         <Text className='h3'>演示与数据</Text>
         <Text className='tiny muted' style={{ display: 'block', marginTop: '6px' }}>
-          演示剧本会写入 8 周计划和 W1–W4 打卡，并展示 hold / deload / ramp 80% / ramp 90%。
+          演示剧本会写入 8 周计划和 W1–W4 打卡，并展示维持、减量、逐步恢复到 80% 和 90%。
         </Text>
         <View className='row wrap' style={{ marginTop: '14px' }}>
           <Button className='btn btn-primary btn-sm' style={{ marginRight: '12px' }} disabled={busy} onClick={confirmDemo}>

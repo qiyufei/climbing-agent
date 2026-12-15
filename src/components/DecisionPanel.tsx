@@ -16,7 +16,7 @@ const OUTCOME_LABELS: Record<DecisionRecord['outcome'], string> = {
   proposed: '待确认',
   applied: '已应用',
   rejected: '保持原计划',
-  auto_hold: '自动维持',
+  auto_hold: '观察中',
 }
 
 export function DecisionPanel({
@@ -31,7 +31,7 @@ export function DecisionPanel({
         <View className='side-head'>
           <Text className='side-title'>最近决策</Text>
         </View>
-        <Text className='muted small'>还没有本周决策。先打卡，规则内核会判断 hold / adjust / deload。</Text>
+        <Text className='muted small'>还没有本周决策。先打卡，规则内核会判断是维持、调整还是减量。</Text>
         <Button className='btn btn-primary btn-block' style={{ marginTop: '14px' }} onClick={onCheckin}>
           本周打卡
         </Button>
@@ -47,7 +47,7 @@ export function DecisionPanel({
       <View className='side-head'>
         <Text className='side-title'>最近决策</Text>
         <Text className={`badge ${record.outcome === 'applied' ? 'badge-green' : ''}`}>
-          {OUTCOME_LABELS[record.outcome]}
+          {decision.action === 'escalate' ? '安全提示' : OUTCOME_LABELS[record.outcome]}
         </Text>
       </View>
 

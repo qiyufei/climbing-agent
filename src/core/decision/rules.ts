@@ -87,7 +87,7 @@ const RULE_META = {
   },
   ramp: {
     id: 'post_deload_ramp',
-    message: '减量后恢复：80% ramp',
+    message: '减量后恢复：从 80% 开始',
     priority: 6,
     severity: 'load' as const,
   },
@@ -298,7 +298,7 @@ export function evaluateRamp(ctx: RuleEvaluationContext): RuleHit | null {
     ],
     reason: `上次减量后疼痛消失、完成度 ${Math.round(
       checkinAdherence(latest) * 100,
-    )}%，按 ramp 规则先恢复到 80%，不直接回到 100%。`,
+    )}%，按恢复规则先回到基线的 80%，不直接回到 100%。`,
     whatWouldChangeMind: ['疼痛 ≥4 或出现锐痛', '完成度 <60% 连续 2 周'],
     safetyFlags: [],
     confidenceHint: 0.78,
@@ -338,10 +338,10 @@ export function evaluateProgression(ctx: RuleEvaluationContext): RuleHit | null 
           from: lastRamp.target,
           to: next,
           unit: 'ratio',
-          note: `ramp 到基线的 ${Math.round(next * 100)}%`,
+          note: `恢复到基线的 ${Math.round(next * 100)}%`,
         },
       ],
-      reason: `上次 ramp 到 ${Math.round(lastRamp.target * 100)}%，本周继续到 ${Math.round(
+      reason: `上次恢复到 ${Math.round(lastRamp.target * 100)}%，本周继续到 ${Math.round(
         next * 100,
       )}%，不直接跳回 100%。`,
       whatWouldChangeMind: ['疼痛 ≥4 或出现锐痛', '主观用力程度 >8.5 连续 2 次'],

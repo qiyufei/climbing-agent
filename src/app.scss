@@ -1212,18 +1212,58 @@ scroll-view {
   background: rgba(0, 0, 0, 0.66);
   display: flex;
   align-items: flex-end;
+  justify-content: center;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: overlay-in 180ms ease-out both;
 }
 
 .sheet {
   width: 100%;
+  max-width: 720px;
   max-height: 86vh;
   overflow-y: auto;
-  background: #0f141a;
-  border-top: 1px solid var(--line-2);
-  border-radius: 22px 22px 0 0;
-  padding: 24px 20px 30px;
+  background: #10161d;
+  border: 1px solid var(--line-2);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  padding: 10px 20px 30px;
+  box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.5);
+  animation: sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   padding-bottom: calc(30px + constant(safe-area-inset-bottom));
   padding-bottom: calc(30px + env(safe-area-inset-bottom));
+}
+
+.sheet-handle {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 14px;
+}
+
+.sheet-head {
+  margin-bottom: 14px;
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .footer-space {
@@ -1445,4 +1485,394 @@ scroll-view {
 
 .legend-note {
   color: var(--muted-2);
+}
+
+/* ------------------------------------------------------------------ */
+/* 对话 Markdown                                                       */
+/* ------------------------------------------------------------------ */
+
+.md {
+  display: block;
+}
+
+.md-p {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.md-p + .md-p,
+.md-p + .md-list,
+.md-list + .md-p,
+.md-h + .md-p,
+.md-p + .md-h {
+  margin-top: 8px;
+}
+
+.md-h {
+  display: block;
+  margin: 10px 0 4px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.md-list {
+  display: block;
+  margin: 6px 0;
+}
+
+.md-li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 5px 0;
+}
+
+.md-bullet {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.md-li-text {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  white-space: pre-wrap;
+}
+
+.md-strong {
+  font-weight: 800;
+  color: #fff;
+}
+
+.md-code-inline {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffd166;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.md-code {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0b0f14;
+  border: 1px solid var(--line);
+  color: #c7ced8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.md-quote {
+  display: block;
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--line-2);
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ */
+/* 对话页布局                                                          */
+/* ------------------------------------------------------------------ */
+
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 76px);
+  min-height: 0;
+  padding-bottom: 16px;
+}
+
+.chat-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.chat-quick {
+  flex: 0 0 auto;
+  margin-top: 10px;
+}
+
+.chat-composer {
+  flex: 0 0 auto;
+  margin-top: 10px;
+}
+
+.bubble-user {
+  max-width: 76%;
+}
+
+.bubble-assistant {
+  max-width: 88%;
+}
+
+/* ------------------------------------------------------------------ */
+/* 移动端可读性与点击区域                                              */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 560PX) {
+  .page,
+  .page-with-tab {
+    font-size: 15PX;
+    padding: 14PX 14PX 64PX;
+  }
+
+  .page-header {
+    padding: 6PX 2PX 14PX;
+  }
+
+  .h1 {
+    font-size: 26PX;
+  }
+
+  .h2 {
+    font-size: 21PX;
+  }
+
+  .h3 {
+    font-size: 17PX;
+  }
+
+  .small {
+    font-size: 13PX;
+    line-height: 1.55;
+  }
+
+  .tiny {
+    font-size: 12PX;
+    line-height: 1.5;
+  }
+
+  .chip {
+    min-height: 40PX;
+    padding: 7PX 11PX;
+    font-size: 13PX;
+  }
+
+  .btn {
+    height: 44PX;
+    padding: 0 16PX;
+    font-size: 15PX;
+  }
+
+  .btn-sm {
+    height: 40PX;
+    padding: 0 12PX;
+    font-size: 13PX;
+  }
+
+  .nav-back {
+    width: 40PX;
+    height: 40PX;
+  }
+
+  .nav-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40PX;
+    padding: 0 10PX;
+    font-size: 14PX;
+  }
+
+  .icon-btn {
+    width: 40PX;
+    height: 40PX;
+    font-size: 19PX;
+  }
+
+  .input {
+    min-height: 44PX;
+    font-size: 15PX;
+  }
+
+  .input .weui-input,
+  .input input {
+    font-size: 15PX;
+  }
+
+  .textarea {
+    min-height: 96PX;
+    font-size: 15PX;
+  }
+
+  .textarea .taro-textarea,
+  .textarea textarea {
+    min-height: 80PX;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15PX;
+    line-height: 1.55;
+  }
+
+  .textarea .taro-textarea::placeholder,
+  .textarea textarea::placeholder {
+    color: var(--muted-2);
+  }
+
+  .week-bar {
+    height: 4PX;
+  }
+
+  .week-num {
+    width: 68PX;
+    font-size: 12PX;
+  }
+
+  .week-status {
+    min-height: 24PX;
+    height: auto;
+    padding: 3PX 8PX;
+    font-size: 11PX;
+  }
+
+  .week-index-label {
+    font-size: 12PX;
+  }
+
+  .week-sub,
+  .week-focus {
+    font-size: 12PX;
+  }
+
+  .week-phase {
+    font-size: 13PX;
+  }
+
+  .day-head {
+    min-height: 48PX;
+  }
+
+  .day-weekday,
+  .day-title {
+    font-size: 14PX;
+  }
+
+  .day-meta {
+    font-size: 12PX;
+  }
+
+  .block-row {
+    min-height: 48PX;
+  }
+
+  .block-name {
+    font-size: 14PX;
+  }
+
+  .block-dose,
+  .block-minutes {
+    font-size: 12PX;
+  }
+
+  .tag,
+  .role-tag {
+    font-size: 11PX;
+  }
+
+  .evidence-label {
+    width: 104PX;
+    font-size: 12PX;
+  }
+
+  .evidence-value {
+    font-size: 12PX;
+  }
+
+  .bubble {
+    font-size: 15PX;
+    padding: 12PX 14PX;
+  }
+
+  .bubble-user {
+    max-width: 80%;
+  }
+
+  .chat-page {
+    height: calc(100vh - 76PX);
+    min-height: 0;
+    padding-bottom: 8PX;
+  }
+}
+
+.mobile-only {
+  display: none;
+}
+
+@media (max-width: 560PX) {
+  .mobile-only {
+    display: block;
+  }
+
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only .side-card {
+    margin-bottom: 14PX;
+  }
+}
+
+.ai-status.off {
+  color: var(--muted-2);
+  border-color: var(--line);
+  background: transparent;
+}
+
+.ai-status.off .ai-dot {
+  background: var(--muted-2);
+  box-shadow: none;
+}
+
+@media (max-width: 560PX) {
+  .brand-mark {
+    width: 30PX;
+    height: 30PX;
+    border-radius: 8PX;
+    font-size: 16PX;
+  }
+
+  .brand-name {
+    font-size: 16PX;
+  }
+
+  .subpage-title {
+    font-size: 16PX;
+  }
+
+  .nav-version {
+    font-size: 11PX;
+  }
+
+  .nav-tabs {
+    gap: 2PX;
+    margin-left: 2PX;
+  }
+}
+
+@media (max-width: 360PX) {
+  .evidence-label {
+    width: 88PX;
+  }
+
+  .evidence-value {
+    min-width: 54PX;
+    white-space: nowrap;
+  }
+
+  .evidence-bar {
+    min-width: 36PX;
+  }
+}
+
+@media (max-width: 560PX) {
+  .evidence-value {
+    white-space: nowrap;
+    min-width: 46PX;
+  }
 }

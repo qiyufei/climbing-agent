@@ -1,5 +1,5 @@
 import type { Repositories } from './repositories'
-import { DEMO_NOW, runDemoScenario } from '../core/demo/seed'
+import { runDemoScenario } from '../core/demo/seed'
 
 export interface SeedDemoResult {
   profileId: string
@@ -26,7 +26,7 @@ export function seedDemoData(repos: Repositories): SeedDemoResult {
   repos.plans.saveVersion(initial, {
     action: 'initial',
     note: '演示初版计划',
-    createdAt: DEMO_NOW,
+    createdAt: initial.generatedAt,
   })
 
   for (const step of scenario.steps) {

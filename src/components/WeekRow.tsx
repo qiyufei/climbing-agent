@@ -12,6 +12,7 @@ interface WeekRowProps {
   week: Week
   currentWeek: number
   active: boolean
+  dateLabel?: string
   decision?: DecisionRecord
   checkin?: Checkin
   onSelect: () => void
@@ -21,6 +22,7 @@ export function WeekRow({
   week,
   currentWeek,
   active,
+  dateLabel,
   decision,
   checkin,
   onSelect,
@@ -70,7 +72,7 @@ export function WeekRow({
           </Text>
         </View>
         <View className='week-sub-line'>
-          <Text className='week-sub'>{planned} 练</Text>
+          <Text className='week-sub'>{dateLabel ? `${dateLabel} · ` : ''}{planned} 练</Text>
           {week.isDeload ? <Text className='week-sub week-deload-text'>主动减量</Text> : null}
         </View>
       </View>
@@ -94,7 +96,7 @@ export function WeekRow({
         </Text>
       </View>
 
-      <Text className='week-chevron'>›</Text>
+      <Text className='week-chevron'>{active ? '⌄' : '›'}</Text>
     </View>
   )
 }
