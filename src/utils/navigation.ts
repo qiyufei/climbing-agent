@@ -1,11 +1,10 @@
 import Taro from '@tarojs/taro'
 
-export type MainTab = 'plan' | 'checkin' | 'chat'
+export type MainTab = 'chat' | 'training'
 
 export const MAIN_ROUTES: Record<MainTab, string> = {
-  plan: '/pages/plan/index',
-  checkin: '/pages/checkin/index',
   chat: '/pages/chat/index',
+  training: '/pages/plan/index',
 }
 
 export function currentRoute(): string {
@@ -27,7 +26,7 @@ export function goSub(url: string): void {
   Taro.navigateTo({ url })
 }
 
-export function goBack(fallback: MainTab = 'plan'): void {
+export function goBack(fallback: MainTab = 'training'): void {
   try {
     const pages = Taro.getCurrentPages?.() ?? []
     if (pages.length > 1) {

@@ -15,6 +15,8 @@ export interface RunAgentOptions {
   provider: ChatProvider
   toolContext: ToolContext
   maxSteps?: number
+  allowedTools?: string[]
+  maxToolCalls?: number
   onProgress?: (event: AgentProgressEvent) => void
 }
 
@@ -36,6 +38,11 @@ function traceFromResult(tool: string, result: ToolExecutionResult): ToolTrace {
 
 export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult> {
   const maxSteps = options.maxSteps ?? 6
+  const maxToolCalls = options.maxToolCalls ?? 10
+  const allowed = options.allowedTools
+  const toolDefs = allowed
+    ? TOOL_DEFINITIONS.filter((tool) => allowed.includes(tool.function.name))
+    : TOOL_DEFINITIONS
   const messages: LlmMessage[] = [
     { role: 'system', content: options.systemPrompt },
     ...buildAgentHistory(options.history),
@@ -45,12 +52,13 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
   const toolTrace: ToolTrace[] = []
   const proposalIds: string[] = []
   let step = 0
+  let toolCallCount = 0
 
   while (step < maxSteps) {
     step += 1
     options.onProgress?.({ step, status: 'thinking' })
 
-    const response = await options.provider.chat(messages, TOOL_DEFINITIONS)
+    const response = await options.provider.chat(messages, toolDefs)
     const toolCalls = response.toolCalls
 
     if (toolCalls.length === 0) {
@@ -74,7 +82,15 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
         status: 'tool_running',
       })
 
-      const result = await executeTool(call.function.name, call.function.arguments, options.toolContext)
+      toolCallCount += 1
+      let result: ToolExecutionResult
+      if (allowed && !allowed.includes(call.function.name)) {
+        result = { ok: false, error: `当前技能不允许调用工具：${call.function.name}` }
+      } else if (toolCallCount > maxToolCalls) {
+        result = { ok: false, error: `已达到本次工具调用上限（${maxToolCalls} 次），请基于已有信息回答。` }
+      } else {
+        result = await executeTool(call.function.name, call.function.arguments, options.toolContext)
+      }
       const trace = traceFromResult(call.function.name, result)
       toolTrace.push(trace)
       if (result.proposalId) proposalIds.push(result.proposalId)

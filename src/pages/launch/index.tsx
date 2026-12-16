@@ -8,6 +8,7 @@ export default function LaunchPage() {
   const hydrate = useAppStore((state) => state.hydrate)
   const hydrated = useAppStore((state) => state.hydrated)
   const profile = useAppStore((state) => state.profile)
+  const identity = useAppStore((state) => state.identity)
 
   useEffect(() => {
     hydrate()
@@ -15,12 +16,13 @@ export default function LaunchPage() {
 
   useEffect(() => {
     if (!hydrated) return
-    if (!profile) {
-      Taro.redirectTo({ url: '/pages/onboarding/index' })
+    // 首次使用先记录一个本地称呼，不创建账号、不依赖后端
+    if (!identity && !profile) {
+      Taro.reLaunch({ url: '/pages/welcome/index' })
       return
     }
-    goTab('plan')
-  }, [hydrated, profile])
+    goTab('chat')
+  }, [hydrated, identity, profile])
 
   return (
     <View className='splash'>

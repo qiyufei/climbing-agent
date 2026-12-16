@@ -1,11 +1,12 @@
 import { SettingsSchema, type Settings } from '../../core/domain/schema'
-import { BUILD_LLM_CONFIG } from '../../config/llm'
+import { BUILD_BFF_URL, BUILD_LLM_CONFIG } from '../../config/llm'
 import type { KeyValueStore } from '../storage'
 import { STORAGE_KEYS } from '../storageKeys'
 
 function defaultSettings(): Settings {
   return SettingsSchema.parse({
     llm: { ...BUILD_LLM_CONFIG },
+    bffUrl: BUILD_BFF_URL,
     disclaimerAccepted: false,
   })
 }

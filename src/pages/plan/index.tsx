@@ -21,6 +21,7 @@ import { WeekView } from '../../components/WeekView'
 import { ProposalCard } from '../../components/ProposalCard'
 import { DecisionPanel } from '../../components/DecisionPanel'
 import { ExerciseSheet } from '../../components/ExerciseSheet'
+import { DailyCheckinPanel } from '../../components/DailyCheckinPanel'
 import { goSub, goTab } from '../../utils/navigation'
 import { formatDateTime } from '../../utils/format'
 
@@ -43,6 +44,7 @@ export default function PlanPage() {
   const createProfileAndPlan = useAppStore((state) => state.createProfileAndPlan)
 
   const [expandedWeeks, setExpandedWeeks] = useState<number[]>([])
+  const [view, setView] = useState<'plan' | 'checkin'>('plan')
   const [sheet, setSheet] = useState<{ weekIndex: number; day: Day; block: Block } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -82,8 +84,6 @@ export default function PlanPage() {
     const weekStart = planWeekStart(plan, index)
     return checkins.find((item) => item.weekStart === weekStart)
   }
-
-  const goOnboarding = () => goSub('/pages/onboarding/index')
 
   const generateInitial = () => {
     if (!profile) return
@@ -157,7 +157,7 @@ export default function PlanPage() {
   if (!hydrated) {
     return (
       <View>
-        <TopNav active='plan' />
+        <TopNav active='training' />
         <View className='page'>
           <Text className='muted'>正在读取本地数据…</Text>
         </View>
@@ -168,7 +168,7 @@ export default function PlanPage() {
   if (!profile) {
     return (
       <View>
-        <TopNav active='plan' />
+        <TopNav active='training' />
         <View className='page'>
           <View className='hero'>
             <View>
@@ -179,8 +179,8 @@ export default function PlanPage() {
           <EmptyState
             title='还没有你的训练档案'
             desc='填写昵称、身高、臂长和训练条件，岩伴会生成一份可执行的初版计划。'
-            actionText='开始建档'
-            onAction={goOnboarding}
+            actionText='去对话开始'
+            onAction={() => goTab('chat')}
           />
         </View>
       </View>
@@ -190,7 +190,7 @@ export default function PlanPage() {
   if (!plan) {
     return (
       <View>
-        <TopNav active='plan' />
+        <TopNav active='training' />
         <View className='page'>
           <View className='hero'>
             <View>
@@ -217,8 +217,25 @@ export default function PlanPage() {
 
   return (
     <View>
-      <TopNav active='plan' version={plan.version} />
+      <TopNav active='training' version={plan.version} />
       <View className='page'>
+        <View className='training-switch'>
+          <View
+            className={`training-switch-item ${view === 'plan' ? 'active' : ''}`}
+            onClick={() => setView('plan')}
+          >
+            训练计划
+          </View>
+          <View
+            className={`training-switch-item ${view === 'checkin' ? 'active' : ''}`}
+            onClick={() => setView('checkin')}
+          >
+            每日打卡
+          </View>
+        </View>
+        {view === 'checkin' ? (
+          <DailyCheckinPanel />
+        ) : (
         <View className='plan-layout'>
           <View className='plan-main'>
         <View className='hero'>
@@ -242,8 +259,8 @@ export default function PlanPage() {
             <Button className='btn btn-ghost btn-sm' onClick={() => goSub('/pages/versions/index')}>
               历史版本
             </Button>
-            <Button className='btn btn-primary btn-sm' onClick={() => goTab('checkin')}>
-              本周打卡
+            <Button className='btn btn-primary btn-sm' onClick={() => setView('checkin')}>
+              今日打卡
             </Button>
           </View>
         </View>
@@ -285,7 +302,7 @@ export default function PlanPage() {
             <DecisionPanel
               record={latestDecision}
               proposal={pendingProposal}
-              onCheckin={() => goTab('checkin')}
+              onCheckin={() => setView('checkin')}
               onReviewProposal={reviewProposal}
             />
           </View>
@@ -336,7 +353,7 @@ export default function PlanPage() {
               <DecisionPanel
                 record={latestDecision}
                 proposal={pendingProposal}
-                onCheckin={() => goTab('checkin')}
+                onCheckin={() => setView('checkin')}
                 onReviewProposal={reviewProposal}
               />
             </View>
@@ -406,6 +423,7 @@ export default function PlanPage() {
             </View>
           </View>
         </View>
+        )}
       </View>
 
       {sheet ? (

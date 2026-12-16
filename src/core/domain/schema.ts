@@ -449,12 +449,56 @@ export const ToolTraceSchema = z.object({
 export type ToolTrace = z.infer<typeof ToolTraceSchema>
 
 export const ChatCardSchema = z.object({
-  type: z.enum(['decision', 'proposal', 'safety', 'plan']),
+  type: z.enum([
+    'decision',
+    'proposal',
+    'safety',
+    'plan',
+    'plan_preview',
+    'checkin_preview',
+    'library_candidates',
+    'search_sources',
+    'daily_feed',
+    'usage',
+    'slot',
+  ]),
   title: z.string(),
   body: z.string().default(''),
   data: z.record(z.string(), z.unknown()).optional(),
 })
 export type ChatCard = z.infer<typeof ChatCardSchema>
+
+export const SearchSourceSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  source: z.string(),
+  snippet: z.string().default(''),
+  publishedAt: z.string().optional(),
+})
+export type SearchSource = z.infer<typeof SearchSourceSchema>
+
+export const ChatUsageSchema = z.object({
+  promptTokens: z.number().int().nonnegative().default(0),
+  completionTokens: z.number().int().nonnegative().default(0),
+  totalTokens: z.number().int().nonnegative().default(0),
+  costRmb: z.number().nonnegative().default(0),
+})
+export type ChatUsage = z.infer<typeof ChatUsageSchema>
+
+export const IntentSchema = z.enum([
+  'plan_generate',
+  'plan_modify',
+  'checkin_daily',
+  'link_import',
+  'climbing_qa',
+  'general_qa',
+  'training_requirement',
+  'progress_review',
+  'daily_feed',
+  'smalltalk',
+  'unknown',
+])
+export type Intent = z.infer<typeof IntentSchema>
 
 export const ChatMessageSchema = z.object({
   id: z.string(),
@@ -462,6 +506,10 @@ export const ChatMessageSchema = z.object({
   content: z.string(),
   toolTrace: z.array(ToolTraceSchema).default([]),
   cards: z.array(ChatCardSchema).default([]),
+  intent: IntentSchema.optional(),
+  skill: z.string().optional(),
+  sources: z.array(SearchSourceSchema).default([]),
+  usage: ChatUsageSchema.optional(),
   createdAt: z.string(),
 })
 export type ChatMessage = z.infer<typeof ChatMessageSchema>
@@ -475,8 +523,160 @@ export const LlmSettingsSchema = z.object({
 })
 export type LlmSettings = z.infer<typeof LlmSettingsSchema>
 
+export const BudgetSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  maxSteps: z.number().int().min(1).max(12).default(6),
+  maxToolCalls: z.number().int().min(1).max(30).default(10),
+  maxSearchCalls: z.number().int().min(0).max(10).default(3),
+  dailyBudgetRmb: z.number().min(0).default(5),
+  inputPricePer1M: z.number().nonnegative().default(2),
+  outputPricePer1M: z.number().nonnegative().default(8),
+})
+export type BudgetSettings = z.infer<typeof BudgetSettingsSchema>
+
+export const UserIdentitySchema = z.object({
+  nickname: z.string().trim().min(1).max(20),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type UserIdentity = z.infer<typeof UserIdentitySchema>
+
 export const SettingsSchema = z.object({
   llm: LlmSettingsSchema,
+  bffUrl: z.string().default(''),
+  budget: BudgetSettingsSchema.default({
+    enabled: true,
+    maxSteps: 6,
+    maxToolCalls: 10,
+    maxSearchCalls: 3,
+    dailyBudgetRmb: 5,
+    inputPricePer1M: 2,
+    outputPricePer1M: 8,
+  }),
   disclaimerAccepted: z.boolean().default(false),
 })
 export type Settings = z.infer<typeof SettingsSchema>
+
+/* ------------------------------------------------------------------ */
+/* 每日打卡 / 对话状态 / 用户动作库 / 用量 / 每日视频                   */
+/* ------------------------------------------------------------------ */
+
+export const DailyCheckinSchema = z.object({
+  id: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  trained: z.boolean().default(false),
+  completedSessions: z.number().int().min(0).max(1).default(0),
+  avgRpe: z.number().min(0).max(10).optional(),
+  painMax: z.number().int().min(0).max(10).default(0),
+  painLocation: PainAreaSchema.default('none'),
+  painNature: z.array(PainNatureSchema).default([]),
+  sleepHours: z.number().min(0).max(16).optional(),
+  lowSleep: z.boolean().default(false),
+  maxGrade: z.string().optional(),
+  performanceNote: z.string().optional(),
+  note: z.string().default(''),
+  source: z.enum(['manual', 'chat']).default('manual'),
+  submittedAt: z.string(),
+})
+export type DailyCheckin = z.infer<typeof DailyCheckinSchema>
+
+export const DailyCheckinDraftSchema = DailyCheckinSchema.omit({
+  id: true,
+  submittedAt: true,
+})
+export type DailyCheckinDraft = z.infer<typeof DailyCheckinDraftSchema>
+
+export const CheckinModeSchema = z.enum(['daily'])
+export type CheckinMode = z.infer<typeof CheckinModeSchema>
+
+export const PendingCheckinSchema = DailyCheckinDraftSchema
+export type PendingCheckin = z.infer<typeof PendingCheckinSchema>
+
+export const PlanDraftSchema = z.object({
+  id: z.string(),
+  profile: ProfileSchema,
+  plan: PlanSchema,
+  summary: z.string().default(''),
+  createdAt: z.string(),
+})
+export type PlanDraft = z.infer<typeof PlanDraftSchema>
+
+export const ConversationStateSchema = z.object({
+  activeSkill: z.string().optional(),
+  lastIntent: IntentSchema.optional(),
+  slots: z.record(z.string(), z.unknown()).default({}),
+  awaiting: z
+    .enum([
+      'none',
+      'plan_slots',
+      'plan_confirm',
+      'checkin_slots',
+      'checkin_confirm',
+      'link_url',
+      'link_paste',
+      'library_confirm',
+    ])
+    .default('none'),
+  pendingCheckin: PendingCheckinSchema.optional(),
+  pendingPlanDraftId: z.string().optional(),
+  pendingImportId: z.string().optional(),
+  updatedAt: z.string(),
+})
+export type ConversationState = z.infer<typeof ConversationStateSchema>
+
+export const UserExerciseSchema = ExerciseSchema.extend({
+  sourceUrl: z.string().optional(),
+  sourceTitle: z.string().optional(),
+  importedAt: z.string(),
+  status: z.enum(['active', 'archived']).default('active'),
+})
+export type UserExercise = z.infer<typeof UserExerciseSchema>
+
+export const LibraryImportProposalSchema = z.object({
+  id: z.string(),
+  url: z.string().optional(),
+  sourceTitle: z.string().optional(),
+  sourceText: z.string().default(''),
+  candidates: z.array(ExerciseSchema).default([]),
+  status: z.enum(['pending', 'applied', 'rejected']).default('pending'),
+  createdAt: z.string(),
+})
+export type LibraryImportProposal = z.infer<typeof LibraryImportProposalSchema>
+
+export const UsageRecordSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['llm', 'search']),
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  promptTokens: z.number().int().nonnegative().default(0),
+  completionTokens: z.number().int().nonnegative().default(0),
+  totalTokens: z.number().int().nonnegative().default(0),
+  costRmb: z.number().nonnegative().default(0),
+  intent: IntentSchema.optional(),
+  skill: z.string().optional(),
+  createdAt: z.string(),
+})
+export type UsageRecord = z.infer<typeof UsageRecordSchema>
+
+export const FeedItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  author: z.string().optional(),
+  cover: z.string().optional(),
+  durationText: z.string().optional(),
+  publishedAt: z.string().optional(),
+  description: z.string().optional(),
+  source: z.string().default('bilibili'),
+  tags: z.array(z.string()).default([]),
+  isFallback: z.boolean().default(false),
+})
+export type FeedItem = z.infer<typeof FeedItemSchema>
+
+export const DailyV2FeedSchema = z.object({
+  date: z.string(),
+  items: z.array(FeedItemSchema).default([]),
+  fetchedAt: z.string(),
+  isFallback: z.boolean().default(false),
+})
+export type DailyV2Feed = z.infer<typeof DailyV2FeedSchema>

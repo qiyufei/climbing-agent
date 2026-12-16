@@ -3,16 +3,19 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Button, Input } from '@tarojs/components'
 import { APP_NAME, GOAL_LABELS, LEVEL_LABELS } from '../../core/constants'
 import { useAppStore } from '../../store/app'
-import { repos } from '../../services/instance'
+import { appStorage, repos } from '../../services/instance'
+import { clearAllStorage } from '../../services/exportService'
 import { TopNav } from '../../components/TopNav'
 import { goTab } from '../../utils/navigation'
 
 export default function SettingsPage() {
   const settings = useAppStore((state) => state.settings)
   const profile = useAppStore((state) => state.profile)
+  const identity = useAppStore((state) => state.identity)
   const memory = useAppStore((state) => state.memory)
   const refresh = useAppStore((state) => state.refresh)
   const saveSettings = useAppStore((state) => state.saveSettings)
+  const saveNickname = useAppStore((state) => state.saveNickname)
   const testConnection = useAppStore((state) => state.testConnection)
   const loadDemo = useAppStore((state) => state.loadDemo)
   const exportData = useAppStore((state) => state.exportData)
@@ -22,8 +25,15 @@ export default function SettingsPage() {
   const [model, setModel] = useState(settings.llm.model)
   const [apiKey, setApiKey] = useState(settings.llm.apiKey)
   const [proxyUrl, setProxyUrl] = useState(settings.llm.proxyUrl)
+  const [bffUrl, setBffUrl] = useState(settings.bffUrl ?? '')
+  const [nicknameDraft, setNicknameDraft] = useState(identity?.nickname ?? '')
+  const [dailyBudget, setDailyBudget] = useState(String(settings.budget?.dailyBudgetRmb ?? 5))
+  const [maxSteps, setMaxSteps] = useState(String(settings.budget?.maxSteps ?? 6))
+  const [maxSearchCalls, setMaxSearchCalls] = useState(String(settings.budget?.maxSearchCalls ?? 3))
   const [testing, setTesting] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [showDirectLlm, setShowDirectLlm] = useState(false)
+  const usingBff = bffUrl.trim().length > 0
 
   useDidShow(() => {
     refresh()
@@ -34,17 +44,40 @@ export default function SettingsPage() {
     setModel(settings.llm.model)
     setApiKey(settings.llm.apiKey)
     setProxyUrl(settings.llm.proxyUrl)
-  }, [settings.llm.baseURL, settings.llm.model, settings.llm.apiKey, settings.llm.proxyUrl])
+    setBffUrl(settings.bffUrl ?? '')
+    setNicknameDraft(identity?.nickname ?? '')
+    setDailyBudget(String(settings.budget?.dailyBudgetRmb ?? 5))
+    setMaxSteps(String(settings.budget?.maxSteps ?? 6))
+    setMaxSearchCalls(String(settings.budget?.maxSearchCalls ?? 3))
+  }, [
+    settings.llm.baseURL,
+    settings.llm.model,
+    settings.llm.apiKey,
+    settings.llm.proxyUrl,
+    settings.bffUrl,
+    identity?.nickname,
+    settings.budget?.dailyBudgetRmb,
+    settings.budget?.maxSteps,
+    settings.budget?.maxSearchCalls,
+  ])
 
   const saveLlm = () => {
+    const budgetNumber = Number(dailyBudget)
     saveSettings({
       ...settings,
+      bffUrl: bffUrl.trim(),
       llm: {
         ...settings.llm,
         baseURL: baseURL.trim(),
         model: model.trim(),
         apiKey: apiKey.trim(),
         proxyUrl: proxyUrl.trim(),
+      },
+      budget: {
+        ...settings.budget,
+        dailyBudgetRmb: Number.isFinite(budgetNumber) && budgetNumber >= 0 ? budgetNumber : 5,
+        maxSteps: Math.max(1, Math.min(12, Number(maxSteps) || 6)),
+        maxSearchCalls: Math.max(0, Math.min(10, Number(maxSearchCalls) || 3)),
       },
     })
     Taro.showToast({ title: '已保存', icon: 'none' })
@@ -96,7 +129,7 @@ export default function SettingsPage() {
         try {
           loadDemo()
           Taro.showToast({ title: '演示数据已载入', icon: 'none' })
-          setTimeout(() => goTab('plan'), 300)
+          setTimeout(() => goTab('training'), 300)
         } catch (error) {
           Taro.showToast({
             title: error instanceof Error ? error.message.slice(0, 28) : '载入失败',
@@ -139,6 +172,21 @@ export default function SettingsPage() {
     })
   }
 
+  const confirmResetAll = () => {
+    Taro.showModal({
+      title: '清除全部本地缓存？',
+      content: '会删除本机保存的档案、计划、打卡、对话、设置和模型密钥，并重新加载应用。此操作不可撤销。',
+      confirmText: '全部清除',
+      confirmColor: '#ff5c5c',
+      success: (res) => {
+        if (!res.confirm) return
+        clearAllStorage(appStorage)
+        clearData(true)
+        Taro.reLaunch({ url: '/pages/launch/index' })
+      },
+    })
+  }
+
   const clearMemory = () => {
     Taro.showModal({
       title: '清空长期记忆？',
@@ -176,34 +224,103 @@ export default function SettingsPage() {
         </Text>
 
         <View className='field' style={{ marginTop: '16px' }}>
-          <Text className='label'>接口地址</Text>
-          <Input className='input' value={baseURL} onInput={(event: any) => setBaseURL(event.detail.value)} placeholder='https://api.deepseek.com/v1' />
-        </View>
-        <View className='field'>
-          <Text className='label'>模型</Text>
-          <Input className='input' value={model} onInput={(event: any) => setModel(event.detail.value)} placeholder='deepseek-chat' />
-        </View>
-        <View className='field'>
-          <Text className='label'>接口密钥</Text>
+          <Text className='label'>后端 BFF 地址</Text>
           <Input
             className='input'
-            password
-            value={apiKey}
-            onInput={(event: any) => setApiKey(event.detail.value)}
-            placeholder='sk-...（只保存在本机）'
+            value={bffUrl}
+            onInput={(event: any) => setBffUrl(event.detail.value)}
+            placeholder='例如 https://your-bff.example.com（为空时使用本地适配）'
           />
-        </View>
-        <View className='field'>
-          <Text className='label'>代理地址（可选）</Text>
-          <Input className='input' value={proxyUrl} onInput={(event: any) => setProxyUrl(event.detail.value)} placeholder='https://你的代理/chat/completions' />
-        </View>
-
-        <View className='card-flat' style={{ background: 'rgba(255,209,102,.06)', borderColor: 'rgba(255,209,102,.22)' }}>
-          <Text className='tiny' style={{ color: '#ffd166' }}>
-            纯前端演示中，密钥会保存在本机，构建时注入的密钥也会进入产物。请使用低额度密钥，
-            不要把真实密钥提交到代码仓库；上线前轮换。
+          <Text className='tiny muted' style={{ display: 'block', marginTop: '4px' }}>
+            配置后端后，LLM、搜索与链接解析都通过 BFF 代理，模型与密钥由服务端统一管理。
           </Text>
         </View>
+
+        {usingBff ? (
+          <View className='card-flat' style={{ background: 'rgba(88,214,141,.06)', borderColor: 'rgba(88,214,141,.22)' }}>
+            <Text className='tiny' style={{ color: '#58d68d' }}>
+              已启用后端代理：模型与 API Key 由后端 server/.env 的 LLM_BASE_URL、LLM_MODEL、LLM_API_KEY 配置，前端无需填写。
+            </Text>
+          </View>
+        ) : (
+          <View>
+            <View className='card-flat' style={{ background: 'rgba(255,209,102,.06)', borderColor: 'rgba(255,209,102,.22)' }}>
+              <Text className='tiny' style={{ color: '#ffd166' }}>
+                当前未配置 BFF，将使用本地直连模式。正式使用请填写后端 BFF 地址，避免在客户端保存模型密钥。
+              </Text>
+            </View>
+            <View className='row wrap' style={{ marginTop: '10px' }}>
+              <Button className='btn btn-ghost btn-sm' onClick={() => setShowDirectLlm((value) => !value)}>
+                {showDirectLlm ? '收起本地直连配置' : '展开本地直连配置（仅调试）'}
+              </Button>
+            </View>
+            {showDirectLlm && (
+              <View style={{ marginTop: '12px' }}>
+                <View className='field'>
+                  <Text className='label'>接口地址</Text>
+                  <Input className='input' value={baseURL} onInput={(event: any) => setBaseURL(event.detail.value)} placeholder='https://api.deepseek.com/v1' />
+                </View>
+                <View className='field'>
+                  <Text className='label'>模型</Text>
+                  <Input className='input' value={model} onInput={(event: any) => setModel(event.detail.value)} placeholder='deepseek-chat' />
+                </View>
+                <View className='field'>
+                  <Text className='label'>接口密钥</Text>
+                  <Input
+                    className='input'
+                    password
+                    value={apiKey}
+                    onInput={(event: any) => setApiKey(event.detail.value)}
+                    placeholder='sk-...（只保存在本机）'
+                  />
+                </View>
+                <View className='field'>
+                  <Text className='label'>代理地址（可选）</Text>
+                  <Input className='input' value={proxyUrl} onInput={(event: any) => setProxyUrl(event.detail.value)} placeholder='https://你的代理/chat/completions' />
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+
+        <View className='row' style={{ marginTop: '4px' }}>
+          <View className='field flex1' style={{ marginRight: '12px' }}>
+            <Text className='label'>单日费用上限（元）</Text>
+            <Input
+              className='input'
+              type='digit'
+              value={dailyBudget}
+              onInput={(event: any) => setDailyBudget(event.detail.value)}
+              placeholder='5'
+            />
+          </View>
+          <View className='field flex1' style={{ marginRight: '12px' }}>
+            <Text className='label'>单次最大步数</Text>
+            <Input
+              className='input'
+              type='number'
+              value={maxSteps}
+              onInput={(event: any) => setMaxSteps(event.detail.value)}
+            />
+          </View>
+          <View className='field flex1'>
+            <Text className='label'>单轮搜索上限</Text>
+            <Input
+              className='input'
+              type='number'
+              value={maxSearchCalls}
+              onInput={(event: any) => setMaxSearchCalls(event.detail.value)}
+            />
+          </View>
+        </View>
+
+        {!usingBff && showDirectLlm && (
+          <View className='card-flat' style={{ background: 'rgba(255,209,102,.06)', borderColor: 'rgba(255,209,102,.22)' }}>
+            <Text className='tiny' style={{ color: '#ffd166' }}>
+              直连模式会把密钥保存在本机或进入构建产物，请仅用于本地调试、使用低额度密钥且不要提交到代码仓库。
+            </Text>
+          </View>
+        )}
 
         <View className='row wrap' style={{ marginTop: '14px' }}>
           <Button className='btn btn-primary btn-sm' style={{ marginRight: '12px' }} onClick={saveLlm}>
@@ -214,6 +331,34 @@ export default function SettingsPage() {
           </Button>
           <Button className='btn btn-ghost btn-sm' onClick={resetLlm}>
             恢复默认
+          </Button>
+        </View>
+      </View>
+
+      <View className='card'>
+        <Text className='h3'>本地称呼</Text>
+        <Text className='tiny muted' style={{ display: 'block', marginTop: '6px' }}>
+          仅保存在本机，用来在对话里称呼你，不会上传到服务器。
+        </Text>
+        <View className='row' style={{ marginTop: '12px', alignItems: 'center' }}>
+          <View className='field flex1' style={{ marginRight: '12px', marginBottom: 0 }}>
+            <Input
+              className='input'
+              value={nicknameDraft}
+              maxlength={20}
+              placeholder='例如：小岩'
+              onInput={(event: any) => setNicknameDraft(event.detail.value)}
+            />
+          </View>
+          <Button
+            className='btn btn-ghost btn-sm'
+            onClick={() => {
+              const result = saveNickname(nicknameDraft)
+              if (result.error) Taro.showToast({ title: result.error.slice(0, 28), icon: 'none' })
+              else Taro.showToast({ title: '称呼已保存', icon: 'none' })
+            }}
+          >
+            保存
           </Button>
         </View>
       </View>
@@ -260,8 +405,11 @@ export default function SettingsPage() {
           <Button className='btn btn-ghost btn-sm' style={{ marginRight: '12px' }} onClick={clearMemory}>
             清空记忆
           </Button>
-          <Button className='btn btn-danger btn-sm' onClick={confirmClear}>
+          <Button className='btn btn-danger btn-sm' style={{ marginRight: '12px' }} onClick={confirmClear}>
             清空训练数据
+          </Button>
+          <Button className='btn btn-danger btn-sm' onClick={confirmResetAll}>
+            清除全部本地缓存
           </Button>
         </View>
         <Text className='tiny muted' style={{ display: 'block', marginTop: '10px' }}>
@@ -283,7 +431,7 @@ export default function SettingsPage() {
 
       <View className='card-flat'>
         <Text className='tiny muted'>
-          {APP_NAME} v0.1 · Taro 4.3.3 · React 18 · 计划版本与决策均在本地计算。对话由你配置的模型服务处理。
+          {APP_NAME} v0.1 · Taro 4.3.3 · React 18 · 计划版本与决策均在本地计算。对话由{usingBff ? '后端代理的' : '本地配置的'}模型服务处理。
         </Text>
       </View>
       </View>

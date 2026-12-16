@@ -6,3 +6,8 @@ node_modules/
 .DS_Store
 .swc
 *.local
+
+# 后端本地密钥（不要提交）
+server/.env
+server/.env.*
+!server/.env.example

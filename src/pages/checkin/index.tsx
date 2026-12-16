@@ -219,7 +219,7 @@ export default function CheckinPage() {
   if (!hydrated) {
     return (
       <View>
-        <TopNav active='checkin' />
+        <TopNav active='training' />
         <View className='page'>
           <Text className='muted'>正在读取本地数据…</Text>
         </View>
@@ -230,7 +230,7 @@ export default function CheckinPage() {
   if (!profile || !planVersion) {
     return (
       <View>
-        <TopNav active='checkin' />
+        <TopNav active='training' />
         <View className='page'>
           <PageHeader title='打卡' subtitle='先建档并生成计划' />
           <EmptyState
@@ -246,7 +246,7 @@ export default function CheckinPage() {
 
   return (
     <View>
-      <TopNav active='checkin' version={planVersion?.version} />
+      <TopNav active='training' version={planVersion?.version} />
       <View className='page'>
       <PageHeader
         title='本周打卡'

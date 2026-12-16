@@ -14,9 +14,8 @@ interface TopNavProps {
 }
 
 const TABS: { key: MainTab; label: string }[] = [
-  { key: 'plan', label: '计划' },
-  { key: 'checkin', label: '打卡' },
-  { key: 'chat', label: '教练' },
+  { key: 'chat', label: '对话' },
+  { key: 'training', label: '训练' },
 ]
 
 export function TopNav({
@@ -30,8 +29,9 @@ export function TopNav({
   const [statusBarHeight, setStatusBarHeight] = useState(0)
   const [capsuleInset, setCapsuleInset] = useState(0)
   const tabsVisible = showTabs ?? Boolean(active)
-  const llm = useAppStore((state) => state.settings.llm)
-  const llmReady = Boolean(llm.apiKey?.trim() || llm.proxyUrl?.trim())
+  const settings = useAppStore((state) => state.settings)
+  const llm = settings.llm
+  const llmReady = Boolean(settings.bffUrl?.trim() || llm.apiKey?.trim() || llm.proxyUrl?.trim())
 
   useEffect(() => {
     try {
@@ -61,7 +61,7 @@ export function TopNav({
               <Text>‹</Text>
             </View>
           ) : null}
-          <View className='brand' onClick={() => goTab('plan')}>
+          <View className='brand' onClick={() => goTab('chat')}>
             <View className='brand-mark'>岩</View>
             <View className='brand-text'>
               <Text className='brand-name'>岩伴</Text>

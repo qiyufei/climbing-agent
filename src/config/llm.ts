@@ -11,3 +11,6 @@ export const BUILD_LLM_CONFIG = {
   proxyUrl: process.env.TARO_APP_LLM_PROXY_URL || '',
   temperature: DEFAULT_LLM.temperature,
 }
+
+/** 构建时注入的后端 BFF 地址；为空时使用 LocalBffClient 兜底 */
+export const BUILD_BFF_URL = process.env.TARO_APP_BFF_URL || ''

@@ -1273,6 +1273,70 @@ scroll-view {
 }
 
 /* ------------------------------------------------------------------ */
+/* 首次进入：本地称呼                                                  */
+/* ------------------------------------------------------------------ */
+
+.welcome-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+  background:
+    radial-gradient(720px 420px at 78% 4%, rgba(255, 90, 42, 0.18), transparent 64%),
+    radial-gradient(640px 420px at 8% 90%, rgba(90, 169, 255, 0.1), transparent 62%),
+    var(--bg);
+}
+
+.welcome-inner {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.welcome-eyebrow {
+  margin-top: 34px;
+  color: var(--accent-2);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 2px;
+}
+
+.welcome-title {
+  margin-top: 14px;
+  font-size: 52px;
+  line-height: 1.24;
+  font-weight: 900;
+  letter-spacing: -1px;
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+.welcome-card {
+  width: 100%;
+  margin-top: 30px;
+  padding: 28px;
+}
+
+.welcome-input {
+  margin-top: 12px;
+}
+
+.welcome-error {
+  display: block;
+  margin-top: 8px;
+  color: #ff8f8f;
+  font-size: 20px;
+}
+
+.welcome-foot {
+  display: block;
+  margin-top: 20px;
+}
+
+/* ------------------------------------------------------------------ */
 /* 启动页                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1874,5 +1938,179 @@ scroll-view {
   .evidence-value {
     white-space: nowrap;
     min-width: 46PX;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 训练页分段与每日打卡                                                 */
+/* ------------------------------------------------------------------ */
+
+.training-switch {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card-2);
+}
+
+.training-switch-item {
+  padding: 8px 18px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.training-switch-item.active {
+  background: var(--ink);
+  color: #0b0e12;
+}
+
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.day-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 64px;
+  padding: 7px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f141a;
+  color: var(--muted);
+}
+
+.day-cell.active {
+  border-color: rgba(255, 90, 42, 0.7);
+  background: var(--orange-soft);
+  color: var(--ink);
+}
+
+.day-cell.today {
+  box-shadow: inset 0 0 0 1px rgba(255, 90, 42, 0.35);
+}
+
+.day-cell.disabled {
+  opacity: 0.45;
+}
+
+.day-cell-week {
+  font-size: 11px;
+}
+
+.day-cell-date {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.day-cell-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.day-cell-dot.checked {
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(126, 226, 168, 0.8);
+}
+
+.daily-panel {
+  max-width: 760px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 对话新卡片                                                          */
+/* ------------------------------------------------------------------ */
+
+.slot-options,
+.plan-preview-weeks,
+.feed-list,
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.plan-preview-week,
+.feed-item,
+.source-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f141a;
+}
+
+.feed-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chat-sources {
+  margin-top: 10px;
+}
+
+.usage-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.usage-footer .over {
+  color: #ff8f8f;
+}
+
+
+@media (max-width: 560PX) {
+  .welcome-page {
+    padding: 32PX 18PX;
+    align-items: flex-start;
+    padding-top: 64PX;
+  }
+
+  .welcome-inner {
+    max-width: 100%;
+  }
+
+  .welcome-eyebrow {
+    margin-top: 24PX;
+    font-size: 12PX;
+  }
+
+  .welcome-title {
+    margin-top: 10PX;
+    font-size: 30PX;
+  }
+
+  .welcome-card {
+    margin-top: 24PX;
+    padding: 18PX;
+  }
+
+  .welcome-error {
+    font-size: 12PX;
   }
 }

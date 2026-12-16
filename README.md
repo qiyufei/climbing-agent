@@ -250,3 +250,30 @@ scripts/demo.ts          命令行演示
 3. 或在「设置 → 演示与数据」点「载入 4 周演示」，会写入 W1–W4 打卡与 4 个计划版本。
 4. 到「打卡」查看决策卡与 diff 提案；到「计划」确认应用；到「版本历史」查看差异与回滚。
 5. 在「教练」中提问（需要先配置 Key）；未配置时会给出降级提示。
+
+---
+
+## 12. 2.0 升级：对话优先 + Go BFF
+
+当前版本（v0.1.0 之后的工作区迭代）已从「三 Tab + 周打卡」升级为：
+
+- **两个 Tab**：`对话`（默认主页，对话式规划/打卡/问答/导入/每日视频）与 `训练`（原计划页 + 每日打卡/周汇总）。
+- **对话编排**：`src/agent/orchestrator/` 负责规则快路径意图识别、槽位收集、Skill 路由与确认卡片；
+  Skills 位于 `src/agent/skills/registry.ts`（plan_generate / plan_modify / checkin_daily /
+  library_import / climbing_qa / training_requirement / progress_review / daily_feed）。
+- **每日打卡**：`climb.dailyCheckins.v1`，严格只能记录今天、今天只能一次；自动聚合为周 Checkin 供决策内核使用。
+  相关实现：`src/core/checkin/daily.ts`、`src/services/dailyCheckinService.ts`、`src/components/DailyCheckinPanel.tsx`。
+- **联网搜索与工具**：新增 `web_search`、`get_today_checkin`、`get_daily_v2_feed`、`parse_library_link`；
+  搜索治理策略在 `src/core/search/policy.ts`。默认通过 Go BFF 的 `POST /api/search` 调用博查 Bocha，
+  Provider 接口预留百度千帆等适配器。
+- **Go BFF**：`server/`（标准库实现，无第三方依赖）
+  - `POST /api/llm/chat`：服务端保存 LLM Key 并代理模型请求；
+  - `POST /api/search`：联网搜索、限流、预算、缓存、结果归一化；
+  - `POST /api/link/extract`：小红书/抖音/公开链接解析，失败返回 `needsPaste`；
+  - `GET  /api/feed/v2-videos`：每日 V2 攀岩视频（B 站公开搜索 + 兜底搜索入口）。
+  本地运行：`cd server && go test ./... && go run ./cmd/server`，配置见 `server/README.md` 与 `server/.env.example`。
+- **成本控制与 Token 优化**：`src/agent/costGuard.ts`、`src/core/cost/budget.ts`；默认单日 5 元预算、步数/工具/搜索上限；
+  `pnpm token:benchmark` 可复现 Token 估算对比，结果见 `docs/token-optimization.md`（Skill 级提示估算降低约 56%–68%）。
+- **前端配置**：设置页可填「后端 BFF 地址」、单日费用上限、最大步数与搜索上限；环境变量 `TARO_APP_BFF_URL`。
+  H5 可部署 GitHub Pages，小程序将 BFF HTTPS 域名加入 request 合法域名；未配置 BFF 时可使用 LocalBffClient 演示离线流程。
+- **功能边界**：每日 V2 视频已提供展示与本地兜底；上海岩馆实时通知、社媒热帖、约爬暂不做，已在计划文档中评估难度与接口预留。

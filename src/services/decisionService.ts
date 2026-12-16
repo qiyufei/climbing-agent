@@ -16,6 +16,7 @@ import { planStartDate, planWeekForDate } from '../core/plan/schedule'
 import { validatePlan } from '../core/plan/validator'
 import { newId } from '../core/utils/ids'
 import { isDecisionFresh } from '../core/versioning/freshness'
+import { effectiveWeeklyCheckins } from './dailyCheckinService'
 
 export interface EvaluateAndRecordResult {
   decision: Decision
@@ -33,7 +34,7 @@ export function evaluateAndRecordWeek(
   const current = repos.plans.getCurrent()
   if (!current) throw new Error('还没有训练计划。')
 
-  const checkins = repos.checkins.list()
+  const checkins = effectiveWeeklyCheckins(repos, current.plan)
   const checkin = checkins.find((item) => item.weekStart === weekStart)
   if (!checkin) throw new Error('找不到这一周的打卡记录。')
 

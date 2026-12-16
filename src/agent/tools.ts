@@ -1,11 +1,14 @@
 import { z } from 'zod'
 import type {
   Checkin,
+  DailyCheckin,
   Decision,
+  FeedItem,
   PendingProposal,
   Plan,
   PlanVersion,
   Profile,
+  SearchSource,
   Week,
 } from '../core/domain/schema'
 import {
@@ -22,6 +25,7 @@ import { generatePlan } from '../core/plan/generator'
 import { diffPlans } from '../core/plan/diff'
 import { validatePlan } from '../core/plan/validator'
 import { evaluateAndRecordWeek } from '../services/decisionService'
+import { effectiveWeeklyCheckins } from '../services/dailyCheckinService'
 import { currentPlanWeek } from '../core/plan/schedule'
 import { applyDecision } from '../core/decision/apply'
 import { aggregateCheckins, computeLoadResponse } from '../core/decision/evidence'
@@ -30,11 +34,50 @@ import { formatDate } from '../core/utils/date'
 import { roundTo } from '../core/utils/rng'
 import type { ToolDefinition, ToolExecutionResult } from './types'
 
+export interface WebSearchToolResult {
+  ok: boolean
+  provider?: string
+  cached?: boolean
+  costRmb?: number
+  results: SearchSource[]
+  error?: string
+  message?: string
+}
+
+export interface LinkExtractToolResult {
+  ok: boolean
+  url: string
+  platform?: string
+  title?: string
+  author?: string
+  content?: string
+  cover?: string
+  needsPaste: boolean
+  reason?: string
+  error?: string
+}
+
 export interface ToolContext {
   repos: Repositories
   now?: string
   currentWeek?: number
   settingsModel?: string
+  currentSkill?: string
+  searchWeb?: (input: {
+    skillId: string
+    query: string
+    purpose?: string
+    freshness?: string
+    maxResults?: number
+  }) => Promise<WebSearchToolResult>
+  getDailyV2Feed?: (date?: string) => Promise<{
+    ok: boolean
+    date: string
+    items: FeedItem[]
+    isFallback?: boolean
+    message?: string
+  }>
+  parseLibraryLink?: (url: string) => Promise<LinkExtractToolResult>
 }
 
 export const TOOL_LABELS: Record<string, string> = {
@@ -51,6 +94,10 @@ export const TOOL_LABELS: Record<string, string> = {
   propose_plan_regeneration: '生成新计划提案',
   validate_plan: '校验计划',
   save_memory: '记录记忆',
+  web_search: '联网搜索',
+  get_today_checkin: '查看今日打卡',
+  get_daily_v2_feed: '获取每日 V2 视频',
+  parse_library_link: '解析动作链接',
 }
 
 const EmptyArgs = z.object({})
@@ -83,6 +130,15 @@ const MemoryArgs = z.object({
   weaknesses: z.array(z.string()).optional(),
   responsePatterns: z.array(z.string()).optional(),
 })
+const WebSearchArgs = z.object({
+  query: z.string().min(1).max(200),
+  purpose: z.string().max(100).optional(),
+  freshness: z.enum(['day', 'week', 'month', 'year']).optional(),
+  maxResults: z.number().int().min(1).max(5).optional(),
+})
+const TodayCheckinArgs = z.object({})
+const DailyFeedArgs = z.object({ date: z.string().optional() })
+const LinkArgs = z.object({ url: z.string().min(1).max(2000) })
 
 const argsMap = new Map<string, z.ZodType>([
   ['get_profile', EmptyArgs],
@@ -98,6 +154,10 @@ const argsMap = new Map<string, z.ZodType>([
   ['propose_plan_regeneration', RegenArgs],
   ['validate_plan', ValidateArgs],
   ['save_memory', MemoryArgs],
+  ['web_search', WebSearchArgs],
+  ['get_today_checkin', TodayCheckinArgs],
+  ['get_daily_v2_feed', DailyFeedArgs],
+  ['parse_library_link', LinkArgs],
 ])
 
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
@@ -159,6 +219,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     '记录长期记忆：用户偏好、身体反应、训练习惯或需要记住的事实。',
     MemoryArgs,
   ),
+  def(
+    'web_search',
+    '联网搜索公开网页，返回标题、链接、来源与摘要。仅在需要最新信息或外部资料时使用；结果需要标注引用来源。',
+    WebSearchArgs,
+  ),
+  def('get_today_checkin', '查看今天是否已经打卡以及今日打卡内容。', TodayCheckinArgs),
+  def('get_daily_v2_feed', '获取今日 V2 攀岩视频推荐列表。', DailyFeedArgs),
+  def('parse_library_link', '解析用户提供的小红书/抖音/公开链接，失败时需要用户粘贴分享文案。', LinkArgs),
 ]
 
 function requireProfile(ctx: ToolContext): Profile {
@@ -344,7 +412,8 @@ const executors: Record<string, Executor> = {
   query_checkins(args, ctx) {
     const profile = requireProfile(ctx)
     const weeks = args.weeks ?? 4
-    const checkins = ctx.repos.checkins.latest(weeks)
+    const plan = ctx.repos.plans.getCurrent()?.plan
+    const checkins = effectiveWeeklyCheckins(ctx.repos, plan).slice(-weeks)
     const signals = aggregateCheckins(checkins, profile)
     const load = computeLoadResponse(checkins, profile)
     return {
@@ -370,7 +439,7 @@ const executors: Record<string, Executor> = {
 
   search_exercises(args, ctx) {
     const profile = requireProfile(ctx)
-    const items = queryExercises({
+    const builtin = queryExercises({
       category: args.category,
       capability: args.capability,
       quality: args.quality,
@@ -379,7 +448,20 @@ const executors: Record<string, Executor> = {
       painArea: args.painArea ?? (profile.painAreas[0] ?? 'none'),
       keyword: args.keyword,
       limit: args.limit ?? 8,
-    }).slice(0, 10)
+    })
+    const keyword = args.keyword?.trim().toLowerCase()
+    const userItems = ctx.repos.userLibrary
+      .list()
+      .filter((item) => {
+        if (args.category && item.category !== args.category) return false
+        if (args.capability && item.capability !== args.capability) return false
+        if (args.quality && item.quality !== args.quality) return false
+        if (!keyword) return true
+        const haystack = `${item.name} ${item.aliases.join(' ')} ${item.cues.join(' ')}`.toLowerCase()
+        return haystack.includes(keyword)
+      })
+    const seen = new Set(builtin.map((item) => item.id))
+    const items = [...builtin, ...userItems.filter((item) => !seen.has(item.id))].slice(0, 10)
     return {
       ok: true,
       display: items.length > 0 ? `找到 ${items.length} 个动作` : '动作库未收录该关键词',
@@ -407,8 +489,9 @@ const executors: Record<string, Executor> = {
     }
   },
 
-  get_exercise(args) {
-    const exercise = getExerciseById(args.id)
+  get_exercise(args, ctx) {
+    const exercise =
+      getExerciseById(args.id) ?? ctx.repos.userLibrary.list().find((item) => item.id === args.id)
     if (!exercise) {
       return {
         ok: true,
@@ -425,8 +508,8 @@ const executors: Record<string, Executor> = {
 
   evaluate_week(args, ctx) {
     requireProfile(ctx)
-    requireCurrentPlan(ctx)
-    const allCheckins = ctx.repos.checkins.list()
+    const version = requireCurrentPlan(ctx)
+    const allCheckins = effectiveWeeklyCheckins(ctx.repos, version.plan)
     const weekStart = args.weekStart ?? allCheckins[allCheckins.length - 1]?.weekStart
     if (!weekStart) return { ok: false, error: '还没有打卡记录，无法评估。' }
     if (!allCheckins.some((item) => item.weekStart === weekStart)) {
@@ -587,6 +670,106 @@ const executors: Record<string, Executor> = {
       updatedAt: ctx.now ?? new Date().toISOString(),
     })
     return { ok: true, display: '已记录到长期记忆', data: saved }
+  },
+
+  async web_search(args, ctx) {
+    if (!ctx.searchWeb) {
+      return {
+        ok: true,
+        display: '联网搜索不可用，使用通用知识回答',
+        data: {
+          results: [],
+          unavailable: true,
+          message: '当前未配置后端联网搜索，请使用动作库与通用知识回答，不要拒绝回答。',
+        },
+      }
+    }
+    const skillId =
+      ctx.currentSkill && ['climbing_qa', 'general_qa', 'training_requirement'].includes(ctx.currentSkill)
+        ? ctx.currentSkill
+        : 'climbing_qa'
+    const result = await ctx.searchWeb({
+      skillId,
+      query: args.query,
+      purpose: args.purpose,
+      freshness: args.freshness,
+      maxResults: args.maxResults,
+    })
+    if (!result.ok) {
+      return {
+        ok: true,
+        display: '联网搜索暂不可用，使用通用知识回答',
+        data: {
+          results: [],
+          unavailable: true,
+          error: result.error,
+          message: result.message,
+        },
+      }
+    }
+    return {
+      ok: true,
+      display: `搜索到 ${result.results.length} 条结果`,
+      data: {
+        results: result.results.map((item, index) => ({
+          index: index + 1,
+          title: item.title,
+          url: item.url,
+          source: item.source,
+          snippet: item.snippet,
+          publishedAt: item.publishedAt,
+        })),
+        provider: result.provider,
+        cached: result.cached,
+      },
+    }
+  },
+
+  get_today_checkin(_args, ctx) {
+    const today = formatDate(ctx.now ?? new Date())
+    const checkin = ctx.repos.dailyCheckins.getByDate(today)
+    return {
+      ok: true,
+      display: checkin ? '今日已打卡' : '今日尚未打卡',
+      data: {
+        date: today,
+        checkin: checkin ?? null,
+        canCreate: !checkin,
+      },
+    }
+  },
+
+  async get_daily_v2_feed(args, ctx) {
+    if (!ctx.getDailyV2Feed) {
+      return { ok: false, error: '后端每日推荐服务未配置。' }
+    }
+    const date = args.date ?? formatDate(ctx.now ?? new Date())
+    const feed = await ctx.getDailyV2Feed(date)
+    return {
+      ok: true,
+      display: feed.items.length > 0 ? `获取到 ${feed.items.length} 条 V2 视频` : '今日暂无 V2 视频',
+      data: feed,
+    }
+  },
+
+  async parse_library_link(args, ctx) {
+    if (!ctx.parseLibraryLink) {
+      return {
+        ok: true,
+        display: '链接解析服务未配置，需要用户粘贴分享文案',
+        data: {
+          url: args.url,
+          needsPaste: true,
+          reason: '当前未连接后端链接解析服务，请粘贴分享文案或字幕。',
+        },
+      }
+    }
+    const result = await ctx.parseLibraryLink(args.url)
+    return {
+      ok: true,
+      display: result.needsPaste ? '链接解析需要粘贴兜底' : '链接解析成功',
+      data: result,
+    }
   },
 }
 

@@ -54,10 +54,11 @@ function toggleValue<T>(list: T[], value: T): T[] {
 
 export default function OnboardingPage() {
   const existing = useAppStore((state) => state.profile)
+  const identity = useAppStore((state) => state.identity)
   const params = Taro.getCurrentInstance().router?.params ?? {}
   const isEdit = params.edit === '1' && Boolean(existing)
 
-  const [nickname, setNickname] = useState(existing?.nickname ?? '')
+  const [nickname, setNickname] = useState(existing?.nickname ?? identity?.nickname ?? '')
   const [height, setHeight] = useState(existing ? String(existing.heightCm) : '175')
   const [armSpan, setArmSpan] = useState(existing ? String(existing.armSpanCm) : '180')
   const [weight, setWeight] = useState(existing?.weightKg ? String(existing.weightKg) : '')
@@ -161,7 +162,7 @@ export default function OnboardingPage() {
         Taro.showToast({ title: '初版计划已生成', icon: 'none' })
       }
       setTimeout(() => {
-        goTab('plan')
+        goTab('training')
       }, 400)
     } catch (error) {
       Taro.showToast({

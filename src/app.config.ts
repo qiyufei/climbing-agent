@@ -1,9 +1,9 @@
 export default defineAppConfig({
   pages: [
     'pages/launch/index',
+    'pages/welcome/index',
     'pages/onboarding/index',
     'pages/plan/index',
-    'pages/checkin/index',
     'pages/chat/index',
     'pages/versions/index',
     'pages/settings/index',

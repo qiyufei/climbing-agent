@@ -30,6 +30,7 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
       'process.env.TARO_APP_LLM_MODEL': JSON.stringify(process.env.TARO_APP_LLM_MODEL ?? 'deepseek-chat'),
       'process.env.TARO_APP_LLM_API_KEY': JSON.stringify(process.env.TARO_APP_LLM_API_KEY ?? ''),
       'process.env.TARO_APP_LLM_PROXY_URL': JSON.stringify(process.env.TARO_APP_LLM_PROXY_URL ?? ''),
+      'process.env.TARO_APP_BFF_URL': JSON.stringify(process.env.TARO_APP_BFF_URL ?? ''),
     },
     copy: {
       patterns: [
